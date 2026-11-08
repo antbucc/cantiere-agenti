@@ -684,3 +684,32 @@ body.soc-open .soc-fab { display: none; }
 .soc-send.stop { background: var(--red); color: #fff; font-size: 0.8rem; }
 .soc-foot { display: none; }
 @media (max-width: 560px) { .soc-fab { padding: 4px; } .soc-fab .soc-badge { position: absolute; top: -4px; right: -4px; } }
+
+/* ---------- Capitolo 8 · Prototipo ---------- */
+.proto-ready { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--surface); align-self: end; }
+.proto-ready-title { font: 600 0.85rem var(--font); }
+.proto-ready ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 0.85rem; }
+.proto-ready li { margin: 2px 0; }
+.proto-ready li.ok { color: var(--green); }
+.proto-ready li.no { color: var(--ink); }
+.proto-ready li small { color: var(--muted); }
+.proto-code { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); margin-bottom: 12px; }
+.proto-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); flex-wrap: wrap; }
+.proto-bar .mono { font-size: 0.8rem; overflow-wrap: anywhere; }
+.proto-pre { margin: 0; max-height: 460px; overflow: auto; padding: 12px 14px; font: 0.76rem/1.5 var(--mono); white-space: pre; tab-size: 4; background: #1e1b3a; color: #e9e7ff; }
+.proto-how { margin: 0 0 12px; font-size: 0.9rem; }
+.proto-how summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.proto-how ol { margin: 8px 0 0; padding-left: 22px; }
+.proto-how li { margin: 4px 0; }
+.proto-how code, .todo code { font: 0.78rem var(--mono); background: var(--surface-2); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+.proto-launch { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin: 14px 0 18px; padding: 14px 16px; border-radius: 14px; background: var(--primary-soft); }
+.proto-launch p { flex-basis: 100%; margin: 0; }
+.proto-play { font-size: 1.02rem; padding: 10px 20px; }
+.proto-code-box { margin-top: 16px; }
+.proto-code-box > summary { cursor: pointer; font-weight: 600; color: var(--primary); margin-bottom: 8px; }
+.proto-overlay { position: fixed; inset: 0; z-index: 70; background: #0007; display: flex; padding: 24px; animation: fade .15s ease; }
+.proto-app-box { flex: 1; min-width: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px #0006; }
+body.proto-open { overflow: hidden; }
+body.proto-open .soc-fab, body.proto-open .soc-panel { display: none; }
+@media (max-width: 700px) { .proto-overlay { padding: 0; } .proto-app-box { border-radius: 0; } }
+.dialog-body { white-space: pre-line; }

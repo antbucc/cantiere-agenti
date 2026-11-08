@@ -99,6 +99,17 @@ class Store {
     return this.getGroup(g.id);
   }
 
+  /** Inserisce una Task Force così com'è (ripristino da una copia): stesso id e stesse date. */
+  insertGroupRaw({ id, name, data, createdAt, updatedAt }) {
+    const t = now();
+    this.q.insert.run({
+      id, name, settore: String(data.settore || ''), membri: String(data.membri || ''),
+      data: JSON.stringify(data), created_at: createdAt || t, updated_at: updatedAt || t,
+    });
+    this.q.boardEnsure.run(id);
+    return this.getGroup(id);
+  }
+
   /**
    * Applica una JSON merge patch alla risorsa { name, data }.
    * Esempio: { data: { personas: { p_1: { nome: 'Giulia' } } } }

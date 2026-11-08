@@ -47,6 +47,7 @@ export const SECTION_FOCUS = {
   agents: "Da 2 a 5 agenti con un solo ruolo ciascuno; precondizioni ed effetti precisi, perché servono a comporre il workflow; regole e limiti; quando passano la mano a un umano; taglia del modello proporzionata; almeno un agente socratico.",
   prompt: "Per ogni agente un prompt con ruolo, input, formato della risposta, divieti espliciti e cosa fare se non sa; coerente con precondizioni ed effetti; versioni congelate con una nota su cosa non andava.",
   workflow: "Uno o più workflow come grafo: ingresso, agenti (anche presi dal catalogo di altre Task Force), umano nel ciclo (informato, approva, decide), uscita. Ogni freccia significa che gli effetti di un nodo coprono le precondizioni del successivo; le uscite di un router hanno una condizione; il critico che rimanda indietro usa una freccia di ritorno. Pattern motivato e confrontato con un'alternativa; chi ha l'ultima parola; cosa succede quando un agente non sa.",
+  prototipo: "Il prototipo è un'app generata dal workflow, che si prova con «▶ Prova il prototipo» o si scarica come file .html da aprire con un doppio clic (c'è anche lo stesso workflow in Python, per il libro). Esegue il grafo passo per passo: gli agenti rispondono con il loro prompt, i passi umani si fermano e chiedono un pulsante (approvo, decido), i router scelgono un'uscita, i ritorni hanno un limite di giri. Il gruppo lo prova in simulazione (scrive le risposte degli agenti) o con un modello vero, inserisce il registro dell'esecuzione e dice con onestà cosa funziona, cosa manca (dati veri, strumenti, collegamenti, interfaccia) e cosa servirebbe per farlo diventare vero. Il codice non si scrive a mano: si cambia agendo su prompt e grafo e si rigenera.",
   tests: "12 casi: 6 tipici, 3 al limite, 2 di equità, 1 ostile; esito atteso scritto PRIMA di eseguire; ottenuto, esito e chiamate; correzioni dopo i test.",
   analisi: "Tre output reali (successo, fallimento, ambiguo) valutati su correttezza, completezza, tono, trasparenza, equità, costo; il danno peggiore se andasse in produzione domani; la domanda del Consiglio e la risposta.",
   etica: "Checklist di 10 domande: previsto venerdì, osservato sabato, cosa cambiamo; fascia dell'AI Act motivata; supervisione umana; bilancio di sobrietà.",
@@ -57,7 +58,7 @@ export const SECTION_FOCUS = {
 const CHAPTER_CONCEPTS = {
   personas: ['persona', 'toccata'], stories: ['story', 'accettazione', 'negativa'], mockup: ['socratico', 'umano'],
   agents: ['agente', 'precond', 'effetti'], prompt: ['prompt', 'versioni'], workflow: ['grafo', 'router', 'critico', 'umano'],
-  tests: ['test'], analisi: ['allucinazione'], etica: ['aiact', 'sobrieta'], scenario: ['dati'],
+  prototipo: ['prototipo', 'umano', 'allucinazione'], tests: ['test'], analisi: ['allucinazione'], etica: ['aiact', 'sobrieta'], scenario: ['dati'],
 };
 
 /** Come cambia la risposta a seconda di cosa ha chiesto il gruppo. */

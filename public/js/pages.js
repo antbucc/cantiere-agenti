@@ -269,6 +269,65 @@ function exportBlock(base, fileBase, overleafName, what) {
         btn('ghost', '⧉ Copia Markdown', () => copy(`${base}.md`, what)))));
 }
 
+// ---- Dati del corso (solo docente): copia completa e ripristino
+
+const oggi = () => new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+const quando = (iso) => (iso ? new Date(iso).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) : 'data sconosciuta');
+
+async function caricaDati(file, rerender) {
+  let copia;
+  try {
+    copia = JSON.parse(await file.text());
+  } catch {
+    return toast('Il file non è leggibile: serve una copia .json scaricata da qui.', 'error');
+  }
+  if (!copia || !Array.isArray(copia.groups)) return toast('Questo file non è una copia dei dati di AIM-PRO Lab.', 'error');
+  const attuali = store.state.groups;
+  const nuove = copia.groups.filter((g) => !attuali.has(g.id));
+  const uguali = copia.groups.filter((g) => attuali.has(g.id));
+  const fuori = [...attuali.values()].filter((g) => !copia.groups.some((x) => x.id === g.id));
+  const elenco = (l) => l.map((g) => `«${g.name}»`).join(', ');
+  const res = await dialog({
+    title: 'Caricare questi dati?',
+    body: [
+      `Copia del ${quando(copia.creato)}: ${copia.groups.length} Task Force.`,
+      nuove.length ? `Nuove (si aggiungono): ${elenco(nuove)}.` : '',
+      uguali.length ? `Già presenti (vengono SOSTITUITE dalla copia): ${elenco(uguali)}.` : '',
+      fuori.length ? `Qui ma non nella copia: ${elenco(fuori)}.` : '',
+      'Prima di caricare, il server salva da solo una copia di come è adesso.',
+    ].filter(Boolean).join('\n\n'),
+    fields: [{ key: 'modo', label: 'Cosa fare con le Task Force che non sono nella copia', required: true, value: 'unisci',
+      options: { unisci: 'Lasciarle come sono (consigliato)', sostituisci: 'Eliminarle: restano solo quelle della copia' } }],
+    ok: 'Carica i dati',
+  });
+  if (!res) return;
+  if (res.modo === 'sostituisci' && fuori.length) {
+    const ok = await dialog({ title: `Eliminare ${fuori.length} Task Force?`, body: `${elenco(fuori)} verranno eliminate. Restano recuperabili solo dalla copia automatica sul server.`, ok: 'Sì, elimina' });
+    if (!ok) return;
+  }
+  try {
+    const r = await request('POST', `api/ripristino?modo=${res.modo}`, copia);
+    await store.loadAll();
+    toast(`Dati caricati: ${r.aggiunte} Task Force aggiunte, ${r.sostituite} sostituite${r.eliminate.length ? `, ${r.eliminate.length} eliminate` : ''}.`);
+    rerender();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function datiCorso(rerender) {
+  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true,
+    onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) caricaDati(f, rerender); } });
+  return h('div', { class: 'card teacher' },
+    h('h2', {}, 'Dati del corso'),
+    h('p', { class: 'small muted' }, 'Tutte le Task Force (ogni capitolo, agenti, prompt con le versioni, workflow) e la lavagna, in un file .json. Scaricatelo prima di ogni aggiornamento dell\'app e a fine giornata; caricatelo per ripristinare i dati o per spostarli su un altro server.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary', type: 'button', onclick: (e) => download('api/backup', `aim-pro-lab-${oggi()}.json`, e.currentTarget) }, '⬇ Scarica tutti i dati'),
+      h('button', { class: 'btn', type: 'button', onclick: () => input.click() }, '⬆ Carica dati da un file…'),
+      input),
+    h('p', { class: 'small muted' }, `Ora: ${store.state.groups.size} Task Force. Il file contiene il lavoro e i nomi dei gruppi: conservatelo con cura e non pubblicatelo.`));
+}
+
 let previewFmt = 'md';
 
 export function esporta(rerender) {
@@ -284,15 +343,16 @@ export function esporta(rerender) {
   return page('Esporta', 'Il vostro lavoro in PDF, in LaTeX per Overleaf o in Markdown.',
     g ? h('div', { class: 'card' },
       h('h2', {}, 'La vostra parte del libro'),
-      h('p', { class: 'small muted' }, `«${g.data.titolo || g.name}»: gli 11 capitoli della Task Force ${g.name}.`),
+      h('p', { class: 'small muted' }, `«${g.data.titolo || g.name}»: i 12 capitoli della Task Force ${g.name}.`),
       exportBlock(base, `parte-${fileSlug(g.name)}`, `AIM-PRO Lab - ${g.name}`, 'Testo'))
       : h('p', { class: 'empty' }, 'Scegliete prima una Task Force.'),
     h('div', { class: 'card teacher' },
       h('h2', {}, 'Libro intero'),
-      h('p', { class: 'small muted' }, 'Una parte per Task Force, in ordine di settore, ognuna con i suoi 11 capitoli; in appendice il registro degli agenti e le lezioni apprese.'),
+      h('p', { class: 'small muted' }, 'Una parte per Task Force, in ordine di settore, ognuna con i suoi 12 capitoli; in appendice il registro degli agenti e le lezioni apprese.'),
       docente
         ? exportBlock('api/export/book', 'libro-agenti-al-lavoro', 'Agenti al Lavoro - libro', 'Libro')
         : h('button', { class: 'btn', onclick: async () => { if (await unlockTeacher()) rerender(); } }, '🔒 Sblocca con codice docente')),
+    docente ? datiCorso(rerender) : null,
     g ? h('div', { class: 'row' }, h('h2', { class: 'sub', style: 'margin:0' }, 'Anteprima'), tabs) : null,
     g ? pre : null);
 }

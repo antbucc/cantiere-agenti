@@ -9,6 +9,10 @@ import { openDb } from './db.js';
 import { groupToMarkdown, bookToMarkdown } from './export.js';
 import { bookProject, groupProject, singleFile } from './latex.js';
 import { makeZip } from './zip.js';
+import { protoPython, protoHtml } from '../public/js/prototipo.js';
+import { prototipoEnabled, richiestaPrototipo, chiamaModello } from './prototipo.js';
+import fs from 'node:fs';
+import { makeBackup, restoreBackup } from './backup.js';
 import { pdfAvailable, compilePdf } from './pdf.js';
 import { aiEnabled, draft } from './ai.js';
 import { socraticoEnabled, socraticoModel, streamSocratico } from './socratico.js';
@@ -16,6 +20,9 @@ import { BADGES, SETTORI, items } from '../public/js/model.js';
 import { isPlainObject } from '../public/js/merge.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+let protoAppSource = null;
+/** Il codice dell'app del prototipo, da mettere nei file .html dell'export. */
+const PROTO_APP = () => (protoAppSource ??= fs.readFileSync(path.join(PUBLIC_DIR, 'js', 'proto-app.js'), 'utf8'));
 
 /** Confronto a tempo costante, per non rivelare i codici con un attacco a tempo. */
 function sameCode(given, expected) {
@@ -35,7 +42,10 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
   const app = express();
   app.set('trust proxy', true); // dietro un reverse proxy
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '2mb' }));
+  // il ripristino porta TUTTI i dati del corso: per lui un limite più alto
+  const jsonSmall = express.json({ limit: '2mb' });
+  const jsonLarge = express.json({ limit: '100mb' });
+  app.use((req, res, next) => (req.path === '/api/ripristino' ? jsonLarge : jsonSmall)(req, res, next));
 
   // ---- Autenticazione: codice nel header (o nella query, per EventSource e link di download)
   const codeFrom = (req, header, query) => req.get(header) || req.query[query] || '';
@@ -185,6 +195,55 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
     }
   });
 
+  // ---- Dati del corso (solo docente): copia completa e ripristino
+  const stamp = (d = new Date()) => d.toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+  api.get('/backup', requireTeacher, (req, res) => {
+    res.set('Content-Disposition', `attachment; filename="aim-pro-lab-${stamp()}.json"`);
+    res.type('application/json').send(JSON.stringify(makeBackup(store), null, 1));
+  });
+
+  api.post('/ripristino', requireTeacher, (req, res) => {
+    const modo = req.query.modo === 'sostituisci' ? 'sostituisci' : 'unisci';
+    // prima di toccare qualcosa, una copia automatica dello stato attuale (accanto al database)
+    let copia = null;
+    if (dbFile !== ':memory:') {
+      try {
+        const dir = path.join(path.dirname(dbFile), 'copie');
+        fs.mkdirSync(dir, { recursive: true });
+        copia = `prima-del-ripristino-${stamp()}.json`;
+        fs.writeFileSync(path.join(dir, copia), JSON.stringify(makeBackup(store)));
+      } catch (e) {
+        return res.status(500).json({ error: `Non riesco a salvare la copia di sicurezza, ripristino annullato: ${e.message}` });
+      }
+    }
+    let r;
+    try {
+      r = restoreBackup(store, req.body, { modo });
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message });
+    }
+    for (const id of r.eliminate) broadcast('group-deleted', { id });
+    for (const id of r.gruppi) broadcast('group', { group: store.getGroup(id), origin: null });
+    for (const b of store.listBoard()) if (r.gruppi.includes(b.group_id)) broadcast('board', b);
+    res.json({ ...r, copia });
+  });
+
+  // ---- Prototipo (Capitolo 8): un agente risponde nell'app «▶ Prova il prototipo»
+  api.post('/prototipo/modello', async (req, res) => {
+    if (!prototipoEnabled(env)) return res.status(404).json({ error: 'Nessun modello collegato: usate la simulazione' });
+    const g = store.getGroup(req.body?.groupId);
+    if (!g) return res.status(404).json({ error: 'Task Force non trovata' });
+    const abort = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) abort.abort(); });
+    try {
+      const r = richiestaPrototipo(g, store.listGroups(), req.body || {});
+      res.json({ testo: await chiamaModello(r, env, abort.signal) });
+    } catch (e) {
+      if (abort.signal.aborted) return;
+      if (!res.headersSent) res.status(e.status || 502).json({ error: e.message });
+    }
+  });
+
   // ---- Export: Markdown, LaTeX (.tex in un file), progetto Overleaf (.zip), PDF
   //   /export/book.<formato>      libro intero (solo docente)
   //   /export/<groupId>.<formato> capitolo di una Task Force
@@ -208,7 +267,16 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
     if (fmt === 'zip') {
       res.type('application/zip');
       disposition('zip');
-      return res.send(makeZip(files)); // file alla radice: Overleaf trova subito main.tex
+      // anche i prototipi, come file .py da eseguire (il codice è già nel libro, capitolo 8)
+      const all = store.listGroups();
+      const proto = {};
+      for (const g of groups) {
+        const r = protoPython(g, { groups: all });
+        if (r) proto[`prototipi/${r.nomeFile}`] = r.codice;
+        const app = protoHtml(g, { groups: all, appSource: PROTO_APP() });
+        if (app) proto[`prototipi/${app.nomeFile}`] = app.html;
+      }
+      return res.send(makeZip({ ...files, ...proto })); // file alla radice: Overleaf trova subito main.tex
     }
     // pdf
     if (!pdfAvailable(env)) return res.status(503).json({ error: 'LaTeX non è installato su questo server: scaricate il progetto per Overleaf (.zip) e compilatelo lì.' });

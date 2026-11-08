@@ -53,3 +53,53 @@ test('export del capitolo in Markdown', async () => {
   assert.match(res.headers.get('content-disposition'), /parte-gamma\.md/);
   assert.match(await res.text(), /^# Gamma$/m);
 });
+
+test('dati del corso: solo il docente scarica tutto e ricarica, con gli stessi id e le stesse date', async () => {
+  const T = { ...S, 'X-Codice-Docente': 'docente' };
+  assert.equal((await call('GET', '/backup')).status, 403);
+  assert.equal((await call('POST', '/ripristino', { groups: [] })).status, 403);
+  const g = await (await call('POST', '/groups', { name: 'Copia-Alfa' })).json();
+  await call('PATCH', `/groups/${g.id}`, { data: { titolo: 'Prima versione', agents: { a1: { nome: 'Lettore', prompt: 'Sei…' } } } });
+  await call('PUT', `/board/${g.id}`, { punti: { quiz: 7 }, badges: ['Mentore'] }, T);
+  const res = await call('GET', '/backup', undefined, T);
+  assert.match(res.headers.get('content-disposition'), /attachment; filename="aim-pro-lab-.*\.json"/);
+  const copia = await res.json();
+  assert.equal(copia.app, 'AIM-PRO Lab');
+  const saved = copia.groups.find((x) => x.id === g.id);
+  assert.equal(saved.data.agents.a1.nome, 'Lettore');
+
+  // dopo la copia il gruppo cambia, e ne nasce un altro
+  await call('PATCH', `/groups/${g.id}`, { data: { titolo: 'Seconda versione' } });
+  const extra = await (await call('POST', '/groups', { name: 'Copia-Beta' })).json();
+
+  // «unisci»: Gamma torna come nella copia, Delta resta
+  let r = await (await call('POST', '/ripristino?modo=unisci', copia, T)).json();
+  assert.equal(r.eliminate.length, 0);
+  assert.ok(r.sostituite >= 1);
+  let now = await (await call('GET', `/groups/${g.id}`)).json();
+  assert.equal(now.data.titolo, 'Prima versione');
+  assert.equal(now.created_at, saved.created_at);
+  assert.equal((await call('GET', `/groups/${extra.id}`)).status, 200);
+  const board = await (await call('GET', '/board')).json();
+  assert.deepEqual(board.find((b) => b.group_id === g.id).badges, ['Mentore']);
+
+  // «sostituisci»: restano solo le Task Force della copia
+  r = await (await call('POST', '/ripristino?modo=sostituisci', copia, T)).json();
+  assert.deepEqual(r.eliminate, [extra.id]);
+  assert.equal((await call('GET', `/groups/${extra.id}`)).status, 404);
+
+  // file non valido: niente cambia
+  const bad = await call('POST', '/ripristino', { groups: [{ id: 'x y', name: 'Rotto', data: {} }] }, T);
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /id non valido/);
+  assert.equal((await call('POST', '/ripristino', { ciao: 1 }, T)).status, 400);
+  const tutti = await (await call('GET', '/groups')).json();
+  assert.equal(tutti.length, copia.groups.length);
+
+  // una copia grande (oltre il limite di 2 MB delle altre richieste) passa
+  const big = structuredClone(copia);
+  big.groups.find((x) => x.id === g.id).data.note = 'x'.repeat(3_000_000);
+  assert.equal((await call('POST', '/ripristino', big, T)).status, 200);
+  now = await (await call('GET', `/groups/${g.id}`)).json();
+  assert.equal(now.data.note.length, 3_000_000);
+});

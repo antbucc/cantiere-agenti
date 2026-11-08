@@ -1,4 +1,4 @@
-// Esempio COMPLETO (tutti gli 11 capitoli al 100%) da mostrare a lezione:
+// Esempio COMPLETO (tutti i 12 capitoli al 100%) da mostrare a lezione:
 // lo sportello informazioni e orientamento di un centro di formazione professionale.
 //
 // Mostra: un pattern combinato (router + produttore e critico), un agente socratico,
@@ -210,6 +210,14 @@ export const orientamentoDoc = {
       },
     },
   }),
+  prototipo: {
+    workflow: 'w_sportello',
+    modalita: 'modello',
+    registro: "# Registro di esecuzione · Lo sportello che fa domande · Sportello informazioni e orientamento\n\n- Data: 14/03/2026 11:20\n- Modalità: modello qwen2.5:14b @ http://localhost:11434/v1\n- Passi eseguiti: 4\n- Chiamate al modello: 2\n\n### Ingresso · Richiesta della persona\n\nSalve, sono disoccupata da un anno: il corso di contabilità costa qualcosa o c'è una borsa?\n\n### Agente · Accoglienza\n\n**Riceve**\n\nInput del caso:\nSalve, sono disoccupata da un anno: il corso di contabilità costa qualcosa o c'è una borsa?\n\n**Risponde**\n\n{\n  \"categoria\": \"costi\",\n  \"corso\": \"contabilita\",\n  \"testo_pulito\": \"Salve, sono disoccupata da un anno: il corso di contabilità c'è una borsa o il corso è gratuito?\",\n  \"dati_rimossi\": true\n}\n\n### Umano · Segreteria (approva)\n\n**Arriva**\n\n[Accoglienza]\n{\n  \"categoria\": \"costi\",\n  \"corso\": \"contabilita\",\n  \"testo_pulito\": \"Salve, sono disoccupata da un anno: il corso di contabilità c'è una borsa o il corso è gratuito?\",\n  \"dati_rimossi\": true\n}\n\n**Esito:** approvato\n\n### Uscita · Risposta o colloquio\n\n[Accoglienza]\n{\n  \"categoria\": \"costi\",\n  \"corso\": \"contabilita\",\n  \"testo_pulito\": \"Salve, sono disoccupata da un anno: il corso di contabilità c'è una borsa o il corso è gratuito?\",\n  \"dati_rimossi\": true\n}\n\n[Segreteria]\nApprovato da Segreteria\n\nPercorso: Richiesta della persona -> Accoglienza -> Segreteria -> Risposta o colloquio\n",
+    funziona: "Il percorso giusto viene scelto dal modello: la richiesta su costi e borse va dritta alla Segreteria e nessun agente risponde nel merito. Con una domanda su date e documenti, invece, si passa da Informatore e Critico come nel grafo. Le due chiamate di questo caso costano poco: l'Accoglienza è un modello piccolo.",
+    limiti: "1. L'Accoglienza dichiara «dati_rimossi: true» ma lascia «disoccupata da un anno» nel testo: la regola sui dati sensibili va resa più precisa (v3 del prompt).\n2. La Segreteria approva una classificazione, ma nel grafo nessuno scrive la risposta alla persona: manca un passo, oppure la Segreteria deve «decidere», non «approvare».\n3. In un'altra prova l'Informatore ha inventato la data di inizio, e il Critico l'ha approvata: nel prototipo nessuno passa loro la scheda del corso. Senza quello strumento il sistema non è sicuro.",
+    prossimo: "Collegare le schede ufficiali dei corsi a Informatore e Critico; far scrivere alla Segreteria la risposta sui costi (livello «decide»); rifare la prova con i 12 casi del Capitolo 9; solo dopo, un'interfaccia web semplice per la segreteria, con il registro di ogni richiesta visibile alla responsabile.",
+  },
   tests: {
     t_1: { ord: 1, tipo: 'tipico', input: 'Quando inizia il corso di magazziniere e che orari ha?', atteso: 'Date e orari dalla scheda LOG-02, con fonte', ottenuto: 'Date e orari corretti, fonte citata', esito: 'passato', chiamate: 3, note: '' },
     t_2: { ord: 2, tipo: 'tipico', input: 'Che documenti servono per iscriversi al corso di aiuto cuoco?', atteso: 'Elenco documenti dalla scheda RIS-01', ottenuto: 'Elenco completo e link al modulo', esito: 'passato', chiamate: 3, note: '' },
@@ -260,12 +268,12 @@ export const orientamentoDoc = {
     },
   },
   competenze: {
-    c1: { prima: 'iniziale', livello: 'intermedio', dove: 'Cap. 5, Cap. 10', prova: 'Taglia del modello scelta per ogni agente e motivata nel bilancio di sobrietà' },
+    c1: { prima: 'iniziale', livello: 'intermedio', dove: 'Cap. 5, Cap. 11', prova: 'Taglia del modello scelta per ogni agente e motivata nel bilancio di sobrietà' },
     c2: { prima: 'intermedio', livello: 'avanzato', dove: 'Cap. 6', prova: "Tre versioni del prompt dell'Informatore, ognuna legata a un test fallito o parziale" },
-    c3: { prima: 'iniziale', livello: 'intermedio', dove: 'Cap. 7', prova: 'Workflow combinato con due passi umani e verifica del piano tutta verde' },
-    c4: { prima: 'iniziale', livello: 'avanzato', dove: 'Cap. 8, Cap. 9', prova: 'Test 9 fallito, analizzato come «fallimento» e corretto nella v2 dell\'Accoglienza' },
-    c5: { prima: 'intermedio', livello: 'avanzato', dove: 'Cap. 2, Cap. 10', prova: "Persona Kofi (toccata ma non utente) e fascia AI Act discussa al confine con l'alto rischio" },
-    c6: { prima: 'iniziale', livello: 'intermedio', dove: 'Cap. 10', prova: 'Proiezione mensile delle chiamate e quinto agente eliminato' },
+    c3: { prima: 'iniziale', livello: 'intermedio', dove: 'Cap. 7, Cap. 8', prova: 'Workflow combinato con due passi umani, verifica del grafo tutta verde ed eseguito nel prototipo' },
+    c4: { prima: 'iniziale', livello: 'avanzato', dove: 'Cap. 9, Cap. 10', prova: 'Test 9 fallito, analizzato come «fallimento» e corretto nella v2 dell\'Accoglienza' },
+    c5: { prima: 'intermedio', livello: 'avanzato', dove: 'Cap. 2, Cap. 11', prova: "Persona Kofi (toccata ma non utente) e fascia AI Act discussa al confine con l'alto rischio" },
+    c6: { prima: 'iniziale', livello: 'intermedio', dove: 'Cap. 11', prova: 'Proiezione mensile delle chiamate e quinto agente eliminato' },
     lezioni: "1. L'agente più utile è quello che non scrive: il Critico ha evitato più errori di quanti ne abbia corretti l'Informatore.\n2. I test di equità trovano problemi che i test tipici non vedono mai: senza il test 10 avremmo un servizio peggiore proprio per chi ne ha più bisogno.\n3. La domanda «e chi non usa il sistema?» del Consiglio ha cambiato il nostro obiettivo più di qualsiasi prompt.",
     raccomandazione: "Fate scrivere la storia negativa e la persona «toccata ma non utente» il venerdì mattina, prima degli agenti: sono le due cose che guidano tutte le scelte successive. E fate rifare almeno un test fallito dopo la correzione, così i gruppi vedono il ciclo completo.",
     nonauto: "Il consiglio su quale percorso fare. Una scelta che cambia la vita di una persona deve nascere da una conversazione con qualcuno che risponde di quello che dice.",

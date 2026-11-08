@@ -177,7 +177,7 @@ export function dialog({ title, body, fields = [], ok = 'Conferma', cancel = 'An
       close(val);
     } },
     h('h2', {}, title),
-    body ? h('p', {}, body) : null,
+    body ? h('p', { class: 'dialog-body' }, body) : null,
     inputs.map(([, el, f]) => h('label', { class: 'dlg-field' }, f.label, el)),
     h('div', { class: 'dlg-actions' },
       cancel ? h('button', { type: 'button', class: 'btn ghost', onclick: () => close(null) }, cancel) : null,

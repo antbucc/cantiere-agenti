@@ -1,7 +1,7 @@
 // Export in LaTeX: un progetto pronto per Overleaf (o per latexmk in locale).
 //
 // Struttura del libro: una \part per Task Force (in ordine di settore), ognuna con
-// gli 11 \chapter del percorso (numerati da 1 in ogni parte); in appendice il
+// i 12 \chapter del percorso (numerati da 1 in ogni parte); in appendice il
 // registro degli agenti e le lezioni apprese. Ogni parte, capitolo e agente ha
 // una \label, così nel progetto Overleaf si possono usare \ref e \hyperref.
 //
@@ -12,8 +12,9 @@
 import {
   SECTIONS, FIELDS, PERSONA_TIPI, MODELLI, PATTERNS, LIVELLI_UMANO, TEST_TIPI, ESITI,
   OUTPUTS, CRITERI, FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP,
-  items, filled, reusers,
+  items, filled, reusers, PROTO_MODALITA,
 } from '../public/js/model.js';
+import { protoPython } from '../public/js/prototipo.js';
 import { bookOrder, roman } from './export.js';
 import {
   workflowsOf, graphOf, graphCheck, buildCatalog, readingOrder, resolveAgent, nodeLabel, nodeSub,
@@ -48,7 +49,8 @@ export function tex(value) {
     else if (passThrough(ch.codePointAt(0))) out += ch;
     // altrimenti: carattere non stampabile con pdfLaTeX, lo omettiamo
   }
-  return out.replace(/ {2,}/g, ' ');
+  // "--" resterebbe una lineetta per le legature di LaTeX: teniamo i trattini come li hanno scritti
+  return out.replace(/ {2,}/g, ' ').replace(/-(?=-)/g, '-{}');
 }
 
 const NA = '\\textit{---}';
@@ -248,8 +250,30 @@ export function workflowTex(wf, g, ctx, { heading = 'chapter', withGroup = false
   return out.join('\n') + '\n';
 }
 
+/** Capitolo 8 · Prototipo: descrizione, valutazione, registro e codice completo. */
+function prototipoTex(group, ctx) {
+  const p = group.data?.prototipo || {};
+  const r = protoPython(group, { groups: ctx.groups });
+  if (!r) return '\\textit{Nessun workflow da prototipare.}\n';
+  const m = r.modello;
+  const wl = ctx.wfLabel(group.id, m.wf.id);
+  const nome = tex(m.wf.nome || 'Workflow');
+  const out = [
+    `Il prototipo esegue il workflow \\guillemotleft{}${wl ? `\\hyperref[${wl}]{${nome}}` : nome}\\guillemotright{}${m.wf.pattern ? ` (${tex(PATTERNS[m.wf.pattern] || m.wf.pattern)})` : ''}: `
+      + `${m.agenti.length} agenti, ${m.nodi.filter((n) => n.tipo === 'umano').length} passi umani, ${m.frecce.length} frecce. `
+      + `Si prova con l'app \\texttt{${tex(r.nomeFile.replace(/\.py$/, '.html'))}} (un file che si apre con un doppio clic nel browser) o dentro AIM-PRO Lab. `
+      + `Il codice qui sotto è lo stesso workflow come programma Python, \\texttt{${tex(r.nomeFile)}}, generato dai capitoli su agenti, prompt e workflow: si esegue con \\texttt{python3 ${tex(r.nomeFile)}} (simulazione) oppure con l'opzione \\texttt{-{}-modello}.\\par\\medskip\n`,
+  ];
+  if (m.avvisi.length) out.push(campo('Da sistemare', m.avvisi.join('\n')));
+  out.push(campo("Come l'abbiamo eseguito", PROTO_MODALITA[p.modalita] || ''));
+  for (const f of FIELDS.prototipo) out.push(campo(f.label, p[f.key]));
+  out.push("\\section{Registro di un'esecuzione}", filled(p.registro) ? verbatim(p.registro, 'fontsize=\\footnotesize') : '\\textit{Nessuna esecuzione registrata.}\n');
+  out.push('\\section{Il codice}', verbatim(r.codice, 'fontsize=\\scriptsize,numbers=left,numbersep=4pt'));
+  return out.join('\n');
+}
+
 // ---------------------------------------------------------------------------
-// Una Task Force → una \part con 11 capitoli
+// Una Task Force → una \part con 12 capitoli
 // ---------------------------------------------------------------------------
 
 /**
@@ -345,7 +369,11 @@ export function groupToLatex(group, { slug = labelSlug(group.name), agentLabel =
     wfs.forEach((wf) => out.push(workflowTex(wf, group, ctx, { heading: 'section' })));
   }
 
-  // 8 · Test
+  // 8 · Prototipo
+  chapter('prototipo');
+  out.push(prototipoTex(group, ctx));
+
+  // 9 · Test
   chapter('tests');
   const tests = items(d.tests);
   const count = (k, v) => tests.filter((t) => t[k] === v).length;
@@ -625,7 +653,7 @@ export function groupProject(group, allGroups = [group]) {
   return {
     'preambolo.tex': PREAMBLE,
     [`parti/${slug}.tex`]: groupToLatex(group, { slug, agentLabel: own, allGroups: allGroups.some((g) => g.id === group.id) ? allGroups : [group, ...allGroups] }),
-    'main.tex': String.raw`% Parte di una Task Force (11 capitoli) — generata da AIM-PRO Lab.
+    'main.tex': String.raw`% Parte di una Task Force (12 capitoli) — generata da AIM-PRO Lab.
 % Su Overleaf: New Project → Upload Project → questo .zip. Compilatore: pdfLaTeX (predefinito).
 \documentclass[11pt,a4paper,openany]{book}
 \input{preambolo}

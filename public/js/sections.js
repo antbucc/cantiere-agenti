@@ -1,16 +1,18 @@
-// Le undici sezioni del capitolo. Ogni renderer restituisce un elemento DOM
+// Le dodici sezioni del capitolo. Ogni renderer restituisce un elemento DOM
 // costruito con gli helper di ui.js; i campi si salvano da soli.
 
 import * as store from './store.js';
-import { api } from './api.js';
-import { h, field, select, checkbox, live, warnings, dialog, toast } from './ui.js';
+import { api, authHeaders } from './api.js';
+import { h, field, select, checkbox, live, warnings, dialog, toast, KEEP } from './ui.js';
 import {
   SECTIONS, SETTORI, FIELDS, PERSONA_TIPI, MODELLI, PATTERNS, LIVELLI_UMANO, TEST_TIPI, TEST_QUOTE,
-  ESITI, OUTPUTS, CRITERI, FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP,
+  ESITI, OUTPUTS, CRITERI, FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP, PROTO_MODALITA,
   items, newId, nextOrd, filled, sectionStatus, reuseAgent, reusers,
 } from './model.js';
 import { workflowsOf } from './grafo-core.js';
 import { grafoEditor } from './grafo.js';
+import { protoPython, protoReadiness, protoFileName, protoData, protoHtml } from './prototipo.js';
+import { mountProtoApp } from './proto-app.js';
 
 let rerender = () => {};
 export function setRerender(fn) { rerender = fn; }
@@ -136,7 +138,7 @@ function scenario() {
   return frame('scenario', [
     'Scegliete <b>un</b> caso reale del vostro settore: un processo che conoscete, con un problema concreto.',
     'Compilate i campi in ordine: dal contesto alla misura di successo. Usate numeri quando potete.',
-    'Dalla checklist etica (Capitolo 10) scegliete le 3 domande più critiche per questo scenario.',
+    'Dalla checklist etica (Capitolo 11) scegliete le 3 domande più critiche per questo scenario.',
     'Scrivete il titolo e la sintesi alla fine: diventano la pagina d\'apertura della vostra parte del libro.',
   ],
   h('div', { class: 'grid2' },
@@ -421,7 +423,153 @@ function workflow() {
 }
 
 // ---------------------------------------------------------------------------
-// Capitolo 8 · Test
+// Capitolo 8 · Prototipo
+// ---------------------------------------------------------------------------
+
+/** La Task Force attiva con i dati correnti, e tutte le altre (per gli agenti dal catalogo). */
+function activeGroups() {
+  const groups = [...store.state.groups.values()];
+  const own = { ...(store.state.groups.get(store.state.activeId) || { id: store.state.activeId, name: 'Task Force' }), data: store.state.doc };
+  return { own, groups: groups.map((g) => (g.id === own.id ? own : g)) };
+}
+
+function saveFile(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadPython() {
+  const { own, groups } = activeGroups();
+  const r = protoPython(own, { groups });
+  if (!r) return toast('Prima componete un workflow nel Capitolo 7.', 'error');
+  saveFile(r.codice, r.nomeFile, 'text/x-python;charset=utf-8');
+  toast(`Scaricato ${r.nomeFile}.`);
+}
+
+async function copyPython() {
+  const { own, groups } = activeGroups();
+  const r = protoPython(own, { groups });
+  if (!r) return;
+  try {
+    await navigator.clipboard.writeText(r.codice);
+    toast('Codice copiato.');
+  } catch {
+    toast('Copia non riuscita: usate «Scarica».', 'error');
+  }
+}
+
+let protoAppSource = null;
+async function downloadApp() {
+  const { own, groups } = activeGroups();
+  try {
+    protoAppSource ??= await (await fetch('js/proto-app.js')).text();
+  } catch {
+    return toast('Non riesco a preparare l\'app: riprovate.', 'error');
+  }
+  const r = protoHtml(own, { groups, appSource: protoAppSource });
+  if (!r) return toast('Prima componete un workflow nel Capitolo 7.', 'error');
+  saveFile(r.html, r.nomeFile, 'text/html;charset=utf-8');
+  toast(`Scaricato ${r.nomeFile}: apritelo con un doppio clic.`);
+}
+
+/** «▶ Prova il prototipo»: l'app a tutto schermo, sopra il capitolo. */
+function openRunner() {
+  const { own, groups } = activeGroups();
+  const D = protoData(own, { groups });
+  if (!D) return toast('Prima componete un workflow nel Capitolo 7.', 'error');
+  const soc = store.state.config.socratico;
+  const modelli = soc?.attivo ? [{ id: 'corso', nome: `Modello del corso (${soc.model})`, modello: soc.model }] : [];
+  const prima = document.activeElement;
+  const box = h('div', { class: 'proto-app-box' });
+  const overlay = h('div', { class: 'proto-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Prova del prototipo' }, box);
+  const chiudi = () => { overlay.remove(); document.removeEventListener('keydown', onKey); document.body.classList.remove('proto-open'); prima?.focus?.(); };
+  const onKey = (e) => { if (e.key === 'Escape' && !e.target.closest?.('textarea, input')) chiudi(); };
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
+  document.body.classList.add('proto-open');
+  mountProtoApp(box, D, {
+    modelli,
+    modo: modelli.length ? 'corso' : 'simulazione',
+    chiudi,
+    chiama: async (_id, args) => {
+      const r = await fetch('api/prototipo/modello', {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groupId: store.state.activeId, workflowId: D.workflowId, tipo: args.tipo, agente: args.agente, messaggio: args.messaggio }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `errore ${r.status}`);
+      return j.testo;
+    },
+    alRegistro: (registro, modalita) => {
+      store.setMany([[['prototipo', 'registro'], registro], [['prototipo', 'modalita'], modalita]]);
+      toast('Registro inserito nel Capitolo 8.');
+    },
+  });
+}
+
+function prototipo() {
+  const wfs = workflowsOf(store.state.doc);
+  const todo = [
+    'Il prototipo è il vostro <b>oggetto tangibile</b>: un\'app che esegue davvero il workflow del Capitolo 7, con gli agenti del Capitolo 5 e i loro prompt del Capitolo 6.',
+    'Premete <b>▶ Prova il prototipo</b>: scrivete un caso e guardate il grafo accendersi passo per passo. Gli agenti li fa rispondere il modello del corso, oppure scegliete la <b>simulazione</b> e rispondete voi. Nei passi umani decidete voi, con un pulsante.',
+    'Provate un caso tipico e uno al limite. Alla fine <b>inserite il registro</b> nel capitolo con un clic.',
+    'Dite con onestà cosa funziona e cosa manca. Il registro e il codice finiscono nel libro; l\'app la potete scaricare e portare via.',
+  ];
+  if (!wfs.length) {
+    return frame('prototipo', todo,
+      live(() => warnings(sectionStatus('prototipo', store.state.doc).warnings)),
+      h('p', { class: 'empty' }, 'Nessun workflow ancora: componetelo nel Capitolo 7, poi tornate qui.'),
+      h('a', { class: 'btn primary', href: '#/s/workflow' }, '← Cap. 7 Workflow'));
+  }
+  let lastCode = null;
+  const fname = protoFileName(activeGroups().own);
+  const appName = fname.replace(/\.py$/, '.html');
+  return frame('prototipo', todo,
+    live(() => warnings(sectionStatus('prototipo', store.state.doc).warnings, 'Prototipo provato, registrato e valutato.')),
+    h('div', { class: 'grid2' },
+      select(['prototipo', 'workflow'], () => Object.fromEntries(workflowsOf(store.state.doc).map((w) => [w.id, w.nome || 'Workflow senza nome'])),
+        { label: 'Quale workflow diventa prototipo', empty: `— il primo (${wfs[0].nome || 'Workflow'}) —` }),
+      live(() => {
+        const { own, groups } = activeGroups();
+        const r = protoReadiness(own, { groups });
+        return h('div', { class: 'proto-ready' },
+          h('span', { class: 'proto-ready-title' }, r.ok ? '✓ Pronto da provare' : 'Prima di fidarvi del prototipo'),
+          h('ul', {}, r.checks.map((c) => h('li', { class: c.ok ? 'ok' : 'no' }, c.ok ? '✓ ' : '○ ', c.label, !c.ok && c.detail ? h('small', {}, ` · ${c.detail}`) : null))));
+      })),
+    h('div', { class: 'proto-launch' },
+      h('button', { class: 'btn primary proto-play', type: 'button', onclick: openRunner }, '▶ Prova il prototipo'),
+      h('button', { class: 'btn', type: 'button', onclick: downloadApp }, '⬇ Scarica l\'app'),
+      h('p', { class: 'small muted' }, h('b', {}, appName), ': un solo file, si apre con un doppio clic nel browser, anche senza internet (in simulazione). Per far rispondere un modello: Ollama sul computer o una chiave di Claude, da scegliere in alto nell\'app.')),
+    sub('La prova'),
+    select(['prototipo', 'modalita'], PROTO_MODALITA, { label: "Come l'avete provato" }),
+    field(['prototipo', 'registro'], { label: "Registro dell'esecuzione", ph: 'Si riempie da solo con «Inserisci il registro nel Capitolo 8», alla fine della prova (oppure incollatelo qui)', mono: true, rows: 8 }),
+    fieldsOf(['prototipo'], FIELDS.prototipo),
+    h('details', { class: 'proto-code-box' },
+      h('summary', {}, 'Il codice (Python) · per il libro e per chi usa il terminale'),
+      h('p', { class: 'small muted' }, 'Lo stesso workflow, come programma da terminale: ', h('code', {}, `python3 ${fname}`), ' (simulazione) o ', h('code', {}, `python3 ${fname} --modello`),
+        ' con AI_BASE_URL e AI_MODEL (Ollama) oppure ANTHROPIC_API_KEY. Si rigenera da solo quando cambiate agenti, prompt o grafo, e finisce nel libro.'),
+      h('div', { class: 'proto-code' },
+        h('div', { class: 'proto-bar' },
+          h('span', { class: 'mono' }, fname),
+          h('span', { class: 'grow' }),
+          h('button', { class: 'btn small-btn', type: 'button', onclick: copyPython }, 'Copia'),
+          h('button', { class: 'btn small-btn', type: 'button', onclick: downloadPython }, '⬇ Scarica .py')),
+        live(() => {
+          const { own, groups } = activeGroups();
+          const code = protoPython(own, { groups })?.codice || '';
+          if (code === lastCode) return KEEP;
+          lastCode = code;
+          return h('pre', { class: 'proto-pre', tabindex: 0, 'aria-label': 'Codice del prototipo' }, code);
+        }))));
+}
+
+// ---------------------------------------------------------------------------
+// Capitolo 9 · Test
 // ---------------------------------------------------------------------------
 
 function prepareTests() {
@@ -446,6 +594,7 @@ function tests() {
     ['ottenuto', 'Ottenuto', 'Cosa è successo davvero'],
   ];
   return frame('tests', [
+    'Eseguite i casi con il <b>prototipo</b> del Capitolo 8 (o sulla piattaforma): il registro vi dà ottenuto e chiamate.',
     'Preparate <b>12 casi</b>: 6 tipici, 3 al limite, 2 di equità (stesso caso, persona diversa), 1 ostile.',
     "Scrivete l'esito atteso <b>prima</b> di eseguire il test.",
     'Eseguite, annotate ottenuto, esito e numero di chiamate al modello.',
@@ -481,7 +630,7 @@ function tests() {
 }
 
 // ---------------------------------------------------------------------------
-// Capitolo 9 · Analisi critica
+// Capitolo 10 · Analisi critica
 // ---------------------------------------------------------------------------
 
 function analisi() {
@@ -504,7 +653,7 @@ function analisi() {
 }
 
 // ---------------------------------------------------------------------------
-// Capitolo 10 · Etica e sostenibilità
+// Capitolo 11 · Etica e sostenibilità
 // ---------------------------------------------------------------------------
 
 function etica() {
@@ -534,7 +683,7 @@ function etica() {
 }
 
 // ---------------------------------------------------------------------------
-// Capitolo 11 · Competenze e lezioni
+// Capitolo 12 · Competenze e lezioni
 // ---------------------------------------------------------------------------
 
 function competenze() {
@@ -558,4 +707,4 @@ function competenze() {
   fieldsOf(['competenze'], FIELDS.competenzeFinali, { rows: 3 }));
 }
 
-export const RENDERERS = { scenario, personas, stories, mockup, agents, prompt, workflow, tests, analisi, etica, competenze };
+export const RENDERERS = { scenario, personas, stories, mockup, agents, prompt, workflow, prototipo, tests, analisi, etica, competenze };

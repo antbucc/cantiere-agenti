@@ -34,6 +34,13 @@ export const LIVELLI_UMANO = {
   decide: 'Decide',
 };
 
+/** Come la Task Force ha eseguito il prototipo (Capitolo 8). */
+export const PROTO_MODALITA = {
+  simulazione: 'Simulazione: le risposte degli agenti le abbiamo scritte noi',
+  modello: 'Con un modello vero (--modello)',
+};
+export const PROTO_KEYS = ['funziona', 'limiti', 'prossimo'];
+
 export const TEST_TIPI = { tipico: 'Tipico', limite: 'Limite', equita: 'Equità', ostile: 'Ostile' };
 /** Proporzioni dei 12 casi di test. */
 export const TEST_QUOTE = { tipico: 6, limite: 3, equita: 2, ostile: 1 };
@@ -106,10 +113,11 @@ export const SECTIONS = [
   { key: 'agents', n: 5, titolo: 'Agenti', giorno: 'venerdi', tempo: '25 minuti' },
   { key: 'prompt', n: 6, titolo: 'Prompt e versioni', giorno: 'venerdi', tempo: '20 minuti' },
   { key: 'workflow', n: 7, titolo: 'Workflow', giorno: 'sabato', tempo: '45 minuti' },
-  { key: 'tests', n: 8, titolo: 'Test', giorno: 'sabato', tempo: '40 minuti' },
-  { key: 'analisi', n: 9, titolo: 'Analisi critica', giorno: 'sabato', tempo: '30 minuti' },
-  { key: 'etica', n: 10, titolo: 'Etica e sostenibilità', giorno: 'sabato', tempo: '30 minuti' },
-  { key: 'competenze', n: 11, titolo: 'Competenze e lezioni', giorno: 'sabato', tempo: '20 minuti' },
+  { key: 'prototipo', n: 8, titolo: 'Prototipo', giorno: 'sabato', tempo: '40 minuti' },
+  { key: 'tests', n: 9, titolo: 'Test', giorno: 'sabato', tempo: '40 minuti' },
+  { key: 'analisi', n: 10, titolo: 'Analisi critica', giorno: 'sabato', tempo: '30 minuti' },
+  { key: 'etica', n: 11, titolo: 'Etica e sostenibilità', giorno: 'sabato', tempo: '30 minuti' },
+  { key: 'competenze', n: 12, titolo: 'Competenze e lezioni', giorno: 'sabato', tempo: '20 minuti' },
 ].map((s) => ({ ...s, num: `Capitolo ${s.n}`, short: `Cap. ${s.n}` }));
 
 /** "Capitolo 5 · Agenti" a partire dalla chiave. */
@@ -152,7 +160,7 @@ export function emptyDoc({ settore = '', membri = '' } = {}) {
   return {
     titolo: '', sintesi: '', settore, membri,
     scenario: {}, personas: {}, stories: {}, mockup: {}, agents: {},
-    workflow: { steps: {} }, tests: {}, testsNote: {}, analisi: {},
+    workflow: { steps: {} }, prototipo: {}, tests: {}, testsNote: {}, analisi: {},
     etica: { bilancio: {} }, competenze: {},
   };
 }
@@ -210,6 +218,18 @@ const AGENT_KEYS = ['nome', 'ruolo', 'obiettivo', 'precond', 'effetti', 'regole'
 const TEST_KEYS = ['input', 'atteso', 'ottenuto', 'esito'];
 const ANALISI_OUT_KEYS = ['caso', ...CRITERI.map((c) => c.key)];
 const COMP_KEYS = ['prima', 'livello', 'dove', 'prova'];
+
+/** Il workflow scelto per il prototipo (o il primo). */
+export function protoWorkflow(doc) {
+  const wfs = workflowsOf(doc);
+  return wfs.find((w) => w.id === doc?.prototipo?.workflow) || wfs[0] || null;
+}
+
+/** Agenti della Task Force usati in un workflow (quelli dal catalogo hanno il prompt altrove). */
+export function agentsInWorkflow(doc, wf) {
+  const ids = new Set(items(wf?.nodes).filter((n) => n.tipo === 'agente' && n.agente && !String(n.agente).includes('/')).map((n) => n.agente));
+  return items(doc?.agents).filter((a) => ids.has(a.id));
+}
 
 const SCORERS = {
   scenario(doc) {
@@ -287,6 +307,25 @@ const SCORERS = {
     if (unused.length) w.push(`Agenti non usati in nessun workflow: ${unused.map((a) => a.nome || 'senza nome').join(', ')}.`);
     checks.push(unused.length ? 0 : 1);
     return { checks, warnings: w };
+  },
+  prototipo(doc) {
+    const wf = protoWorkflow(doc);
+    if (!wf) return { checks: [0], warnings: ['Prima componete un workflow nel Capitolo 7: il prototipo lo esegue.'] };
+    const p = doc.prototipo || {};
+    const w = [];
+    const g = graphCheck(wf, { doc });
+    if (!g.ok) w.push(`La verifica del grafo di «${wf.nome || 'Workflow'}» non è tutta verde: il prototipo potrebbe bloccarsi (Capitolo 7).`);
+    const ag = agentsInWorkflow(doc, wf);
+    const noPrompt = ag.filter((a) => !filled(a.prompt)).map((a) => a.nome || 'senza nome');
+    if (noPrompt.length) w.push(`Agenti del workflow senza prompt: ${noPrompt.join(', ')} (Capitolo 6).`);
+    if (!filled(p.registro)) w.push('Eseguite il prototipo almeno una volta e incollate il registro dell\'esecuzione.');
+    const missing = PROTO_KEYS.filter((k) => !filled(p[k])).length;
+    if (missing) w.push(`${missing} domande sulla prova ancora senza risposta.`);
+    return {
+      checks: [g.checks.filter((c) => c.ok).length / g.checks.length, ag.length ? (ag.length - noPrompt.length) / ag.length : 1,
+        ratio(p, ['modalita', 'registro']), ratio(p, PROTO_KEYS)],
+      warnings: w,
+    };
   },
   tests(doc) {
     const list = items(doc.tests);
@@ -412,6 +451,11 @@ export const FIELDS = {
     { key: 'togliere', label: 'Cosa potreste togliere', ph: 'Quale agente o passo si può eliminare senza perdere qualità?' },
     { key: 'nonso', label: 'Quando un agente "non sa"', ph: 'Cosa succede se un agente non ha la risposta: a chi passa?' },
     { key: 'approvazione', label: 'Dove serve approvazione umana', ph: "Il punto in cui nulla procede senza un sì di una persona" },
+  ],
+  prototipo: [
+    { key: 'funziona', label: 'Cosa ha funzionato', ph: 'Quale passo ha fatto ciò che vi aspettavate? Con quale input?' },
+    { key: 'limiti', label: 'Cosa non funziona o manca', ph: 'Dove si è bloccato, dove un agente ha sbagliato o inventato, cosa avete dovuto fare a mano' },
+    { key: 'prossimo', label: 'Per farlo diventare vero', ph: 'Cosa servirebbe: dati e documenti veri, collegamenti ad altri sistemi, interfaccia, chi deve approvarlo' },
   ],
   bilancio: [
     { key: 'chiamate', label: 'Chiamate per caso', ph: 'Quante chiamate al modello per un caso tipico' },

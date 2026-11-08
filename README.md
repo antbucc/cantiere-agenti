@@ -184,6 +184,28 @@ Tutti i dati stanno in `data/cantiere.sqlite`, più due file temporanei `-wal` e
   Su Linux potete metterlo in un cron ogni ora durante il corso.
 - **Ripristino:** fermate il server, sostituite `data/cantiere.sqlite` con il backup, cancellate i file `-wal` e `-shm`, riavviate.
 
+**Dall'app (solo docente):** in **Esporta → Dati del corso**, sbloccata con il codice docente:
+- **⬇ Scarica tutti i dati**: un file `aim-pro-lab-<data>.json` con tutte le Task Force (ogni capitolo, agenti, prompt
+  con le versioni, workflow) e la lavagna. Fatelo prima di ogni aggiornamento dell'app e a fine giornata.
+- **⬆ Carica dati da un file**: rimette i dati di una copia, con gli stessi id e le stesse date. L'app mostra prima cosa
+  succederà (Task Force nuove, sostituite, non presenti nella copia) e chiede se lasciare o eliminare quelle che non sono
+  nella copia. Prima di caricare, il server salva da solo lo stato attuale in `copie/prima-del-ripristino-<data>.json`,
+  accanto al database (su Railway: nel Volume). Il caricamento è tutto o niente: un file non valido non cambia nulla.
+
+**Copia di un'istanza online da terminale (stesso formato), senza codice docente:**
+```bash
+node scripts/backup.js https://vostra-app.up.railway.app CODICE_CORSO
+```
+salva tutte le Task Force e la lavagna in `backup/aim-pro-lab-<data>.json` (la cartella `backup/` non va su GitHub:
+contiene il lavoro e i nomi dei gruppi). Fatela prima di ogni deploy e a fine giornata.
+
+**Rimettere una copia in un database** (gli id restano gli stessi; le Task Force con lo stesso id vengono sostituite):
+```bash
+node scripts/ripristina.js backup/aim-pro-lab-….json              # nel database locale
+node scripts/ripristina.js backup/aim-pro-lab-….json altro.sqlite # in un altro file
+node scripts/ripristina.js backup/aim-pro-lab-….json --sostituisci # restano solo quelle della copia
+```
+
 Anche l'export Markdown del libro intero è un buon backup leggibile: scaricatelo a fine giornata.
 
 ## Esportare: PDF, LaTeX per Overleaf, Markdown
@@ -194,7 +216,7 @@ Il libro mette in testa **agenti e workflow**:
 | --- | --- |
 | **I · Catalogo degli agenti** | Una scheda per ogni agente di ogni Task Force: ruolo, precondizioni, effetti, regole, modello, prompt corrente e storia delle versioni; in quali workflow è usato (anche da altre Task Force) |
 | **II · I workflow** | Un capitolo per workflow: diagramma (TikZ nel PDF, Mermaid nel Markdown), come funziona passo per passo con i rimandi alle schede, verifica del grafo, risposte alle domande del progettista |
-| **III, IV, … · Le Task Force** | Una parte per Task Force, in ordine di settore, con gli stessi 11 capitoli del percorso; i capitoli 5–7 rimandano alle Parti I e II invece di ripeterli |
+| **III, IV, … · Le Task Force** | Una parte per Task Force, in ordine di settore, con gli stessi 12 capitoli del percorso (il Capitolo 8 contiene il codice del prototipo); i capitoli 5–7 rimandano alle Parti I e II invece di ripeterli |
 | **Appendici** | A · Registro di tutti gli agenti (con i workflow in cui compaiono) · B · Lezioni apprese |
 
 L'export della **singola Task Force** è invece autonomo: i capitoli 5–7 contengono le schede, i prompt e i diagrammi.
@@ -348,6 +370,33 @@ I workflow si **disegnano**: nel Capitolo 7 c'è una tela con
 Ogni Task Force può avere **più workflow**. I workflow scritti con la versione precedente (elenco di passi) vengono
 convertiti in grafo da soli, la prima volta che si apre il capitolo. Il Registro mostra in quali workflow compare ogni agente.
 
+## Capitolo 8 · Il prototipo
+
+Dopo il workflow, ogni Task Force produce un **oggetto tangibile**: un'app che esegue davvero il suo workflow, generata da
+AIM-PRO Lab a partire dai Capitoli 5–7 (agenti, prompt, grafo). Si rigenera da sola quando cambiano agenti, prompt o grafo.
+
+**Provarla, in due modi:**
+- **▶ Prova il prototipo**, nel Capitolo 8: l'app si apre sopra la pagina, senza installare nulla. Gli agenti li fa
+  rispondere il **modello del corso** (lo stesso di Maia: Claude con `ANTHROPIC_API_KEY`, oppure Ollama), oppure si sceglie
+  la **simulazione** e le risposte le scrive il gruppo.
+- **⬇ Scarica l'app**: un solo file, `prototipo-<task-force>.html`, che si apre con un **doppio clic** nel browser, su
+  qualunque computer, anche senza internet (in simulazione). Per far rispondere un modello si sceglie in alto **Ollama**
+  (sul computer, avviato con `OLLAMA_ORIGINS=*`) o **Claude** (incollando una chiave API, che resta nella pagina).
+
+L'app mostra il **grafo che si accende** passo per passo: si scrive il caso, ogni agente risponde con il **suo prompt**
+(si vede cosa riceve e cosa risponde), i **router** scelgono un'uscita (la sceglie il modello, o il gruppo con un pulsante),
+il **critico** può rimandare indietro (al massimo 3 volte), le **persone nel ciclo** si fermano e chiedono un pulsante
+(«Ho letto», «✓ Approvo / ✗ Non approvo», «Decidi»). Alla fine: passi, chiamate al modello e il **registro**, che si
+inserisce nel capitolo con un clic («Inserisci il registro nel Capitolo 8»), si copia o si scarica.
+
+Nel capitolo il gruppo dice poi cosa ha funzionato, cosa manca e cosa servirebbe per farlo diventare vero. Una lista dice
+se il prototipo è **pronto** (grafo verificato, ogni agente con il suo prompt, almeno un passo umano).
+
+**Nel libro** il Capitolo 8 di ogni Task Force contiene la valutazione, il registro e il **codice**: lo stesso workflow come
+programma Python (`prototipo-<task-force>.py`, si esegue anche da terminale: `python3 prototipo-….py` in simulazione,
+`--modello` con `AI_BASE_URL`/`AI_MODEL` o `ANTHROPIC_API_KEY`). Il progetto LaTeX (.zip) contiene in `prototipi/` sia
+l'app `.html` sia il `.py`.
+
 ## Riusare gli agenti di altre Task Force
 
 Mentre lavorano, i gruppi possono riusare gli agenti degli altri:
@@ -366,7 +415,7 @@ finché il campo è vuoto il capitolo non arriva al 100%. Il gruppo d'origine ve
 
 | Esempio | Stato | Cosa mostra |
 | --- | --- | --- |
-| **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: 11 capitoli al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
+| **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: 12 capitoli al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
 | **Esempio · Onboarding**, «Il primo mese senza panico» (Amministrazione e servizi) | **A metà**: 3 test, checklist etica parziale | Come appaiono avvisi, lacune e la Verifica finale di un lavoro in corso |
 
 Suggerimento per la lezione: mostrate prima l'Orientamento dalla **Verifica finale** e dall'export **PDF** («ecco dove arriverete»),
@@ -388,6 +437,8 @@ server/
   zip.js       archivio zip minimo per il progetto Overleaf
   ai.js        bozza con AI (endpoint compatibile OpenAI)
   socratico.js guida socratica: regole, intenti, contesto, filtri, streaming dal modello
+  backup.js       dati del corso: copia completa e ripristino (solo docente)
+  prototipo.js    «▶ Prova il prototipo»: il server risponde come l'agente scelto, con il suo prompt
   claude.js    Claude come modello della guida (SDK ufficiale @anthropic-ai/sdk)
 public/
   index.html, css/style.css
@@ -395,7 +446,9 @@ public/
   js/merge.js     JSON merge patch (condiviso con il server)
   js/store.js     stato, salvataggio con debounce, unione degli aggiornamenti remoti
   js/ui.js        helper DOM e campi legati al documento
-  js/sections.js  i capitoli 1–11
+  js/sections.js  i capitoli 1–12
+  js/prototipo.js generatore del prototipo (Capitolo 8): dati dell'app, file .html, programma Python
+  js/proto-app.js l'app del prototipo: motore del grafo e interfaccia (nel Lab e nel file .html)
   js/pages.js     Task Force, Verifica, Lavagna, Registro, Esporta
   js/guida.js     schede dei campi, glossario del corso, percorso guidato (condiviso con il server)
   js/grafo-core.js workflow a grafo: conversione, verifica, disposizione, Mermaid (condiviso con il server)

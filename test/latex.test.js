@@ -33,12 +33,12 @@ test('verbText: il prompt resta letterale ma sicuro', () => {
   assert.equal(verbText('fine\n\\end{Verbatim}\nresto 😀'), 'fine\n\\end {Verbatim}\nresto ?');
 });
 
-test('una Task Force è una \\part con 11 capitoli e le label; da sola contiene schede e diagrammi', () => {
+test('una Task Force è una \\part con 12 capitoli e le label; da sola contiene schede e diagrammi', () => {
   const t = groupToLatex(esempio, { slug: 'esempio' });
   assert.match(t, /\\part\[Il primo mese senza panico\]/);
   assert.match(t, /\\label\{part:esempio\}/);
-  assert.equal([...t.matchAll(/\\chapter\{/g)].length, 11);
-  for (const k of ['scenario', 'personas', 'stories', 'mockup', 'agents', 'prompt', 'workflow', 'tests', 'analisi', 'etica', 'competenze']) {
+  assert.equal([...t.matchAll(/\\chapter\{/g)].length, 12);
+  for (const k of ['scenario', 'personas', 'stories', 'mockup', 'agents', 'prompt', 'workflow', 'prototipo', 'tests', 'analisi', 'etica', 'competenze']) {
     assert.match(t, new RegExp(`\\\\label\\{cap:esempio:${k}\\}`));
   }
   assert.match(t, /\\begin\{Verbatim\}\[[^\]]*breaklines[^\]]*\]\nSei lo Smistatore dello studio\./);

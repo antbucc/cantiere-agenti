@@ -58,6 +58,7 @@ const CONCEPT = {
   agents: "Che differenza c'è tra precondizioni ed effetti?",
   prompt: 'Cosa rende robusto un prompt?',
   workflow: 'Router o pipeline: come scegliamo?',
+  prototipo: 'Simulazione o modello vero: cosa cambia?',
   tests: "Che cos'è un test di equità?",
   analisi: 'Come valutiamo la trasparenza di un output?',
   etica: "Come capiamo in quale fascia dell'AI Act siamo?",

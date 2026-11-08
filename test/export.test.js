@@ -6,13 +6,13 @@ import { exampleDoc } from '../scripts/seed.js';
 
 const group = { id: 'g1', name: 'Esempio · Onboarding', data: exampleDoc };
 
-test('il capitolo ha titolo, autori, sintesi e 11 capitoli numerati', () => {
+test('il capitolo ha titolo, autori, sintesi e 12 capitoli numerati', () => {
   const md = groupToMarkdown(group);
   assert.match(md, /^# Il primo mese senza panico$/m);
   assert.match(md, /\*\*Autori:\*\* Anna, Bruno, Chiara, Davide/);
   assert.match(md, /> \*\*In due frasi\.\*\* /);
   const sections = [...md.matchAll(/^## Capitolo (\d+) · /gm)].map((m) => Number(m[1]));
-  assert.deepEqual(sections, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(sections, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
 
 test('user stories, test, etica e competenze sono tabelle', () => {
@@ -82,7 +82,7 @@ test('il libro: Parte I catalogo, Parte II workflow, poi le Task Force in ordine
   assert.match(parteIII, /Le schede complete sono nella \*\*Parte I · Catalogo degli agenti\*\*/);
   assert.match(parteIII, /I diagrammi e la verifica sono nella \*\*Parte II · I workflow\*\*/);
   assert.doesNotMatch(parteIII, /```mermaid/);
-  assert.equal([...md.matchAll(/^## Capitolo 11 · Competenze e lezioni$/gm)].length, 2);
+  assert.equal([...md.matchAll(/^## Capitolo 12 · Competenze e lezioni$/gm)].length, 2);
   assert.match(md, /\| Registratore \| .* \| Esempio · Onboarding \| Piccolo \| no \| .* \| Domande dei nuovi assunti, Registro settimanale delle domande \(Esempio · Orientamento\) \|/);
   assert.match(md, /## Esempio · Orientamento\n\n\*\*Lezioni\.\*\* 1\. L'agente più utile/);
 });

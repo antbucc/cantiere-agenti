@@ -7,8 +7,9 @@
 import {
   SETTORI, FIELDS, PERSONA_TIPI, MODELLI, PATTERNS, LIVELLI_UMANO, TEST_TIPI, ESITI,
   OUTPUTS, CRITERI, FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP,
-  SECTIONS, items, filled, reusers, sectionLabel,
+  SECTIONS, items, filled, reusers, sectionLabel, PROTO_MODALITA,
 } from '../public/js/model.js';
+import { protoPython } from '../public/js/prototipo.js';
 import {
   workflowsOf, graphCheck, buildCatalog, readingOrder, toMermaid, usedIn, isExternal,
 } from '../public/js/grafo-core.js';
@@ -100,6 +101,26 @@ function workflowMd(wf, g, H, ctx, { withGroup = false } = {}) {
   return out.join('\n');
 }
 
+/** Capitolo 8 · Prototipo, in Markdown. */
+function prototipoMd(group, H, ctx) {
+  const d = group.data || {};
+  const p = d.prototipo || {};
+  const out = [`${H(1)} ${sectionLabel('prototipo')}\n`];
+  const r = protoPython(group, { groups: ctx.groups });
+  if (!r) return [...out, '*Nessun workflow da prototipare.*\n'].join('\n');
+  const m = r.modello;
+  out.push(`Il prototipo esegue il workflow **«${m.wf.nome || 'Workflow'}»**${m.wf.pattern ? ` (${PATTERNS[m.wf.pattern] || m.wf.pattern})` : ''}: `
+    + `${m.agenti.length} agenti, ${m.nodi.filter((n) => n.tipo === 'umano').length} passi umani, ${m.frecce.length} frecce. `
+    + `Si prova con l'app \`${r.nomeFile.replace(/\.py$/, '.html')}\` (un file che si apre con un doppio clic nel browser) o dentro AIM-PRO Lab; `
+    + `qui sotto c'è lo stesso workflow come programma Python, \`${r.nomeFile}\`, generato dai Capitoli 5–7 (\`python3 ${r.nomeFile}\` in simulazione, o con \`--modello\`).\n`);
+  if (m.avvisi.length) out.push(`> **Da sistemare.** ${m.avvisi.join(' ')}\n`);
+  out.push(`**Come l'abbiamo eseguito.** ${PROTO_MODALITA[p.modalita] || NA}\n`);
+  out.push(fieldList(p, FIELDS.prototipo));
+  out.push(`${H(2)} Registro di un'esecuzione\n`, filled(p.registro) ? codeBlock(p.registro, 'markdown') : '*Nessuna esecuzione registrata.*\n');
+  out.push(`${H(2)} Il codice\n`, codeBlock(r.codice, 'python'));
+  return out.join('\n');
+}
+
 /**
  * La parte di una Task Force in Markdown.
  * @param group  riga del DB { name, data, ... }
@@ -168,7 +189,10 @@ export function groupToMarkdown(group, { depth = 1, numero, inBook = false, grou
     wfs.forEach((wf) => push(workflowMd(wf, group, H(2), ctx)));
   }
 
-  // 8 · Test
+  // 8 · Prototipo: il codice generato dal workflow, il registro di una prova, la valutazione
+  push(prototipoMd(group, H, ctx));
+
+  // 9 · Test
   const tests = items(d.tests);
   const count = (k, v) => tests.filter((t) => t[k] === v).length;
   push(`${H(1)} ${sectionLabel('tests')}\n`);
