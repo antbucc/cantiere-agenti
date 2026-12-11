@@ -5,7 +5,8 @@
 
 import { SECTIONS, FASCE, SUPERVISIONE, items, filled, protoWorkflow } from './model.js';
 import { workflowsOf, readingOrder } from './grafo-core.js';
-import { protoData } from './prototipo.js';
+import { protoData, protoModel, casiDaTesto } from './prototipo.js';
+import { AIMPRO_LOGO, AIMPRO_NOME } from './aimpro-logo.js';
 
 /** La tappa del pitch, con la stessa forma di una voce di SECTIONS. */
 export const PITCH = { key: 'pitch', n: '★', titolo: 'Pitch', num: 'Il pitch', short: 'Pitch', giorno: 'pitch', tempo: '45 minuti' };
@@ -14,7 +15,7 @@ export const PITCH = { key: 'pitch', n: '★', titolo: 'Pitch', num: 'Il pitch',
 export const GUIDE_SECTIONS = [...SECTIONS, PITCH];
 export const findSection = (key) => GUIDE_SECTIONS.find((s) => s.key === key) || null;
 
-export const DURATE = { 3: '3 minuti', 5: '5 minuti', 7: '7 minuti' };
+export const DURATE = { 3: '3 minuti', 5: '5 minuti', 7: '7 minuti', 10: '10 minuti' };
 export const DURATA_STD = 5;
 /** Ritmo di chi parla in pubblico senza correre (italiano, con le pause). */
 export const PAROLE_AL_MINUTO = 130;
@@ -113,6 +114,7 @@ export const BEAT_FIELDS = [
   { key: 'dire', label: 'Cosa dite' },
   { key: 'slide', label: 'Cosa si vede', ph: 'Una frase grande, un numero o un\'immagine: non il testo che dite' },
   { key: 'chi', label: 'Chi parla', ph: 'Un nome' },
+  { key: 'img', label: 'Immagine', ph: 'Facoltativa: il link a una foto (https://…), per esempio del mockup o del luogo. Senza, la slide usa i dati del libro' },
 ];
 
 export const PITCH_FIELDS = {
@@ -303,6 +305,71 @@ export function pitchMarkdown(group) {
 
 const escHtml = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+const UNITA = '(?:%|\\s?(?:ore|ora|giorni|giorno|minuti|settimane|mesi|anni|volte|euro|€))?';
+const NUM_RE = new RegExp(`\\d[\\d.,]*${UNITA}`, 'i');
+const LEAD_RE = new RegExp(`^\\s*(\\d[\\d.,]*${UNITA})\\s*(.*)$`, 'i');
+const frasi = (t) => String(t || '').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý«"“(\d])/).map((s) => s.trim()).filter(Boolean);
+const corta = (t, n) => clip(String(t || '').replace(/\s+/g, ' '), n);
+const primaFrase = (t, n = 160) => corta(frasi(t)[0] || '', n);
+const iniziali = (nome) => (String(nome || '?').split(',')[0].trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase();
+
+/** Un'immagine scelta dal gruppo: solo link http(s) o immagini incorporate. */
+const immagine = (v) => (filled(v) && /^(https?:\/\/|data:image\/(png|jpe?g|gif|webp|svg\+xml);)/i.test(String(v).trim()) ? String(v).trim() : '');
+
+/** I riquadri dei numeri: dalle parti della frase della slide («1.400 al mese · 3 giorni»), altrimenti dal testo. */
+export function slideNumeri(testoSlide, fonte, max = 3) {
+  const parti = String(testoSlide || '').split(/\s+[·|•]\s+/).map((x) => x.trim()).filter(Boolean);
+  const contesto = (num) => {
+    const cifre = String(num).match(/\d[\d.,]*\d|\d/)?.[0];
+    if (!cifre) return '';
+    const re = new RegExp(`(^|[^\\d.,])${cifre.replace(/[.]/g, '\\.')}(?![\\d]|[.,]\\d)`);
+    const f = frasi(fonte).find((x) => re.test(x));
+    if (!f) return '';
+    // la parte della frase che parla di quel numero: «… 3 giorni lavorativi e il 40% dei cittadini …» → due pezzi
+    const pezzo = f.split(/,\s+|;\s+|\s+e\s+(?=(?:il|la|lo|i|gli|le|l'|un|una)\s)/).find((x) => re.test(x)) || f;
+    const c = corta(pezzo.replace(/[.;,]+$/, ''), 130);
+    return c.charAt(0).toUpperCase() + c.slice(1);
+  };
+  if (parti.length >= 2) {
+    return parti.slice(0, max).map((p) => {
+      const da = p.match(/^da\s+(.+?)\s+a\s+(.+)$/i); // «Da 3 giorni a 24 ore»: conta dove si arriva
+      if (da && NUM_RE.test(da[2])) return { num: corta(da[2], 16), label: `invece di ${corta(da[1], 40)}`, ctx: contesto(da[2]) };
+      const m = p.match(LEAD_RE);
+      return m && m[1] ? { num: m[1].trim(), label: corta(m[2], 60), ctx: contesto(m[1]) } : { num: '', label: corta(p, 80), ctx: '' };
+    });
+  }
+  const out = [];
+  for (const f of frasi(fonte)) {
+    const m = f.match(NUM_RE);
+    if (m) out.push({ num: m[0].trim(), label: '', ctx: corta(f, 120) });
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+/** La storia della svolta: il primo test fallito (o parziale), altrimenti la versione di un prompt. */
+function slideSvolta(doc) {
+  const tests = items(doc.tests);
+  const t = tests.find((x) => x.esito === 'fallito') || tests.find((x) => x.esito === 'parziale');
+  if (t) {
+    const n = tests.indexOf(t) + 1;
+    return {
+      etichetta: `Test ${n} · ${t.esito}`,
+      caso: corta(t.input, 170),
+      passi: [
+        { tono: 'atteso', titolo: 'Ci aspettavamo', testo: corta(t.atteso, 150) },
+        { tono: 'rotto', titolo: 'È successo', testo: corta(String(t.ottenuto || '').split(/\.\s+Con la v\d/i)[0], 150) },
+        { tono: 'ok', titolo: 'Abbiamo cambiato', testo: corta(t.note || '', 230) },
+      ].filter((p) => filled(p.testo)),
+    };
+  }
+  for (const a of items(doc.agents)) {
+    const v = (a.versioni || []).filter((x) => x.n > 1 && filled(x.nota)).at(-1);
+    if (v) return { etichetta: `${a.nome || 'Agente'} · versione ${v.n}`, caso: '', passi: [{ tono: 'ok', titolo: `Versione ${v.n}`, testo: corta(v.nota, 200) }] };
+  }
+  return null;
+}
+
 /**
  * Le slide del pitch: un file HTML autonomo, con note per chi parla e cronometro.
  * Con `appSource` (il testo di proto-app.js) dentro c'è anche il prototipo: sulla
@@ -311,27 +378,72 @@ const escHtml = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt
 export function pitchSlidesHtml(group, { groups = [group], appSource } = {}) {
   const doc = group?.data || {};
   const P = appSource ? protoData(group, { groups }) : null;
+  const Mo = protoModel(group, { groups });
   const p = doc.pitch || {};
+  const sc = doc.scenario || {};
+  const et = doc.etica || {};
   const t = pitchTiming(doc);
   const titolo = or(p.titolo, doc.titolo || 'Il nostro pitch');
-  const slides = [{ kicker: group?.name || '', big: titolo, small: or(doc.membri, ''), note: `Prima di cominciare: respirate. Il messaggio da ricordare è «${or(p.messaggio, '…')}».`, chi: '', tempo: '' }];
+  const personas = items(doc.personas);
+  const utente = personas.find((x) => x.tipo === 'utente' && filled(x.frase)) || personas.find((x) => filled(x.frase)) || personas[0];
+  const toccata = personas.find((x) => x.tipo === 'toccata');
+  const nomeBreve = (x) => String(x?.nome || '').split(',')[0].trim();
+  const membri = String(doc.membri || '').split(/\s*[,;\n]\s*|\s+e\s+/).map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  const umani = Mo ? Mo.nodi.filter((n) => n.tipo === 'umano').map((n) => ({ nome: n.nome, livello: n.livello || 'approva', nota: corta(n.nota, 90) })) : [];
+  const grafo = Mo ? { nodi: Mo.nodi.map(({ key, tipo, nome, x, y, livello }) => ({ key, tipo, nome, x, y, livello })), frecce: Mo.frecce } : null;
+
+  const extra = {
+    aggancio: () => ({
+      tipo: 'citazione',
+      persona: utente ? { nome: nomeBreve(utente), chi: corta(String(utente.nome || '').split(',').slice(1).join(',').trim(), 60), iniziali: iniziali(utente.nome), frase: corta(String(utente.frase || '').replace(/^["«“]|["»”]$/g, ''), 200), giornata: primaFrase(utente.giornata, 150) } : null,
+    }),
+    problema: () => ({
+      tipo: 'numeri',
+      numeri: slideNumeri(p.problema?.slide, sc.problema),
+      toccata: toccata ? { nome: nomeBreve(toccata), testo: primaFrase(toccata.vulnerabilita, 140) } : null,
+    }),
+    soluzione: () => ({
+      tipo: 'squadra',
+      agenti: (Mo?.agenti || items(doc.agents)).slice(0, 8).map((a) => ({ nome: a.nome || 'Agente', ruolo: primaFrase(a.ruolo, 95), iniziali: iniziali(a.nome), socratico: Boolean(a.socratico), origine: a.origine || '' })),
+      umani,
+    }),
+    demo: () => ({ tipo: 'demo', casi: casiDaTesto(p.demo?.caso).slice(0, 2).map((c) => corta(c, 170)), grafo }),
+    svolta: () => ({ tipo: 'svolta', storia: slideSvolta(doc) }),
+    umano: () => ({
+      tipo: 'umano', umani,
+      fascia: et.fascia ? (FASCE[et.fascia] || et.fascia).replace(/\s*\(.*\)$/, '') : '',
+      fasciaNota: et.fascia ? ((FASCE[et.fascia] || '').match(/\((.*)\)/)?.[1] || '') : '',
+      supervisione: SUPERVISIONE[et.supervisione] ? corta(SUPERVISIONE[et.supervisione].split(' — ')[0], 60) : '',
+      rischio: primaFrase(et.rischi, 170),
+      resta: primaFrase(sc.nonai, 170),
+    }),
+    chiusura: () => ({ tipo: 'chiusura', numeri: slideNumeri(p.chiusura?.slide, sc.obiettivo), messaggio: or(p.messaggio, '') }),
+  };
+
+  const slides = [{
+    tipo: 'copertina', kicker: group?.name || '', big: titolo, small: primaFrase(doc.sintesi, 240), membri,
+    note: `Prima di cominciare: respirate. Il messaggio da ricordare è «${or(p.messaggio, '…')}».`, chi: '', tempo: '',
+  }];
   for (const b of PITCH_BEATS) {
     const x = p[b.key] || {};
     const tb = t.beats.find((y) => y.key === b.key);
     slides.push({
       kicker: b.titolo,
-      big: or(x.slide, b.key === 'demo' ? '▶ Demo' : b.titolo),
-      small: b.key === 'demo' ? or(p.demo?.caso, '') : '',
+      big: or(x.slide, b.key === 'demo' ? '▶ Il prototipo dal vivo' : b.titolo),
+      small: '',
+      img: immagine(x.img),
       demo: b.key === 'demo' && Boolean(P),
-      note: [or(x.dire, '(da scrivere)'), b.key === 'demo' && filled(p.demo?.pianoB) ? `PIANO B: ${String(p.demo.pianoB).trim()}` : ''].filter(Boolean).join('\n\n'),
+      note: [or(x.dire, '(da scrivere)'), b.key === 'demo' && filled(p.demo?.pianoB) ? `PIANO B: ${String(p.demo.pianoB).trim()}` : '',
+        b.key === 'demo' && filled(p.coinvolgimento) ? `LA PLATEA: ${String(p.coinvolgimento).trim()}` : ''].filter(Boolean).join('\n\n'),
       chi: or(x.chi, ''),
       tempo: fmtSec(tb.previsto),
+      ...extra[b.key](),
     });
   }
   const dom = DOMANDE_KEYS.map((k) => p.domande?.[k]).filter((q) => filled(q?.q)).map((q) => `• ${String(q.q).trim()}\n  → ${or(q.r, '…')}`).join('\n');
-  slides.push({ kicker: 'Grazie', big: or(p.messaggio, titolo), small: 'Domande?', note: dom ? `Domande difficili preparate:\n${dom}` : 'Domande dalla sala.', chi: '', tempo: '' });
+  slides.push({ tipo: 'grazie', kicker: 'Grazie', big: or(p.messaggio, titolo), small: 'Domande?', membri, note: dom ? `Domande difficili preparate:\n${dom}` : 'Domande dalla sala.', chi: '', tempo: '' });
 
-  const data = JSON.stringify({ slides, totale: t.previsto }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ slides, totale: t.previsto, tf: group?.name || '', titolo }).replace(/</g, '\\u003c');
   const proto = P ? JSON.stringify(P).replace(/</g, '\\u003c') : 'null';
   const codiceApp = P ? appSource.replace(/<\//g, '<\\/') : '';
   return {
@@ -343,29 +455,10 @@ export function pitchSlidesHtml(group, { groups = [group], appSource } = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pitch · ${escHtml(titolo)}</title>
 <!-- Slide generate da AIM-PRO Lab. Frecce o clic per andare avanti, N per le note, T per azzerare il cronometro, F per lo schermo intero. -->
-<style>
-  :root { --viola: #5F56A5; --giallo: #FFC000; --menta: #A3D9CC; --ink: #23243a; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #15161d; font-family: Poppins, system-ui, -apple-system, 'Segoe UI', sans-serif; }
-  .stage { position: fixed; inset: 0; display: grid; place-items: center; }
-  .slide { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); background: var(--viola); color: #fff; position: relative; display: flex; flex-direction: column; justify-content: center; padding: 6% 8%; overflow: hidden; }
-  .slide::after { content: ''; position: absolute; right: -6%; bottom: -14%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: var(--giallo); opacity: .9; }
-  .kicker { font: 700 clamp(12px, 1.6vw, 22px) ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .12em; color: var(--giallo); margin-bottom: 2.5%; position: relative; z-index: 1; }
-  .big { font-weight: 700; font-size: clamp(22px, 4.6vw, 72px); line-height: 1.12; max-width: 80%; white-space: pre-wrap; position: relative; z-index: 1; }
-  .small { margin-top: 3%; font-size: clamp(13px, 1.8vw, 28px); color: var(--menta); max-width: 75%; white-space: pre-wrap; position: relative; z-index: 1; }
-  .foot { position: absolute; left: 8%; bottom: 5%; font-size: clamp(10px, 1.1vw, 16px); opacity: .7; z-index: 1; }
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 6px; background: #ffffff22; }
-  .bar > span { display: block; height: 100%; background: var(--giallo); transition: width .5s; }
-  .bar.over > span { background: #E26D5A; }
-  .notes { position: fixed; left: 0; right: 0; bottom: 6px; max-height: 45vh; overflow: auto; background: #fffffff2; color: var(--ink); padding: 14px 22px; font-size: 18px; line-height: 1.5; white-space: pre-wrap; display: none; box-shadow: 0 -6px 18px #0006; }
-  .notes.on { display: block; }
-  .notes .meta { font: 700 13px ui-monospace, Menlo, monospace; color: var(--viola); margin-bottom: 6px; display: flex; gap: 18px; flex-wrap: wrap; }
-  .help { position: fixed; top: 10px; right: 14px; color: #fff9; font: 12px ui-monospace, Menlo, monospace; }
-  .demo-btn { margin-top: 4%; align-self: flex-start; position: relative; z-index: 2; font: 700 clamp(14px, 1.8vw, 26px) inherit; font-family: inherit; padding: .5em 1.1em; border-radius: 14px; border: 0; background: var(--giallo); color: #3b2c00; cursor: pointer; }
-  .demo { position: fixed; inset: 0; z-index: 10; background: #15161d; display: none; }
-  .demo.on { display: block; }
-  @media print { .bar, .notes, .help, .demo, .demo-btn { display: none !important; } }
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>${SLIDE_CSS}</style>
 </head>
 <body>
 <div class="stage" id="stage"></div>
@@ -378,6 +471,152 @@ export function pitchSlidesHtml(group, { groups = [group], appSource } = {}) {
 ${codiceApp}
 { // le slide: in un blocco a parte, così i loro nomi non toccano quelli del prototipo
 const D = ${data};
+${SLIDE_JS}
+}
+</script>
+</body>
+</html>
+`,
+  };
+}
+
+
+const SLIDE_CSS = String.raw`
+  /* Stile AIM-PRO (aim-pro.eu): Inter, bianco e ardesia, blu, pillole; il viola e il menta del logo; il blu notte della rete */
+  :root { --notte: #020b2e; --notte-2: #06184f; --blu: #1d4ed8; --blu-scuro: #1e40af; --blu-chiaro: #dbeafe; --blu-50: #eff6ff; --cielo: #60a5fa;
+    --viola: #5f56a5; --menta: #a3d9cc; --verde: #065f46; --verde-chiaro: #d1fae5; --verde-50: #ecfdf5; --rosso: #b91c1c; --rosso-chiaro: #fee2e2; --rosso-50: #fef2f2;
+    --ink: #0f172a; --testo: #334155; --muted: #64748b; --linea: #e2e8f0; --sfondo: #f8fafc; --carta: #fff;
+    --font: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1020; font-family: var(--font); color: var(--ink); }
+  .stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  .slide { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); container-type: size; position: relative; overflow: hidden; background: var(--carta);
+    display: grid; grid-template-rows: auto 1fr auto; padding: 3.4cqw 5.2cqw 2.6cqw; }
+  .slide::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: .45cqw; background: linear-gradient(90deg, var(--viola), var(--blu) 55%, var(--menta)); }
+  /* testata e piede */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+  .kicker { display: inline-flex; align-self: flex-start; align-items: center; gap: .6cqw; padding: .55cqw 1.3cqw; border-radius: 99cqw; background: var(--blu-chiaro); color: var(--blu);
+    font: 700 1cqw/1 var(--font); letter-spacing: .1em; text-transform: uppercase; }
+  .brand svg { display: block; height: 4cqw; width: auto; color: var(--ink); }
+  .foot { display: flex; justify-content: space-between; align-items: center; font-size: .95cqw; color: var(--muted); padding-top: 1.2cqw; }
+  .dots { display: flex; gap: .45cqw; }
+  .dots i { width: .55cqw; height: .55cqw; border-radius: 50%; background: var(--linea); }
+  .dots i.on { background: var(--blu); width: 1.8cqw; border-radius: 1cqw; }
+  .main { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2.2cqw; padding-top: 1.2cqw; }
+  .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 4cqw; align-items: center; min-height: 0; }
+  .cols.wide { grid-template-columns: 1fr 1.45fr; }
+  h2 { margin: 0; font: 800 3.5cqw/1.12 var(--font); letter-spacing: -.025em; color: var(--ink); max-width: 88%; text-wrap: balance; }
+  h2.lungo { font-size: 2.5cqw; }
+  .media { width: 100%; height: 100%; max-height: 62cqh; object-fit: cover; border-radius: 1.4cqw; border: 1px solid var(--linea); box-shadow: 0 1cqw 2.6cqw #0f172a1f; }
+  .card { background: var(--carta); border: 1px solid var(--linea); border-radius: 1.3cqw; padding: 1.6cqw 1.8cqw; box-shadow: 0 1px 2px #0f172a0d, 0 .6cqw 1.6cqw #0f172a0a; }
+  .lab { font: 700 .9cqw var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 .6cqw; }
+  /* copertina e grazie: il blu notte con la rete, come sul sito */
+  .slide.blu { background: radial-gradient(120% 95% at 78% 38%, #1e5bff 0%, #0b33b0 30%, var(--notte-2) 62%, var(--notte) 100%); color: #fff; }
+  .slide.blu::after { background: linear-gradient(90deg, var(--viola), var(--menta)); }
+  .rete { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .rete line { stroke: #7cc4ff; stroke-width: .6; opacity: .35; }
+  .rete circle { fill: #bfe3ff; }
+  .rete .glow { fill: #60a5fa; opacity: .35; }
+  .slide.blu .top, .slide.blu .main, .slide.blu .foot { position: relative; z-index: 1; }
+  .slide.blu .foot { color: #ffffffa6; }
+  .slide.blu .dots i { background: #ffffff40; } .slide.blu .dots i.on { background: var(--menta); }
+  .slide.blu .kicker { background: #ffffff1a; color: #dbeafe; border: 1px solid #ffffff33; }
+  .logo-big svg { display: block; height: 8.5cqw; width: auto; color: #fff; }
+  .slide.blu .brand svg { color: #fff; }
+  .cover-title { font: 800 5.4cqw/1.04 var(--font); letter-spacing: -.035em; max-width: 64%; margin: 0; text-wrap: balance; }
+  .cover-sub { font-size: 1.65cqw; line-height: 1.5; max-width: 52%; margin: 0; color: #dbeafe; }
+  .team { display: flex; flex-wrap: wrap; gap: .7cqw; max-width: 62%; }
+  .team span { padding: .45cqw 1.2cqw; border-radius: 99cqw; background: #ffffff14; border: 1px solid #ffffff33; font-size: 1.1cqw; font-weight: 600; }
+  .claim { font-size: 1cqw; color: #ffffffa6; letter-spacing: .02em; }
+  .thanks { font: 800 4.2cqw/1.12 var(--font); letter-spacing: -.03em; max-width: 66%; margin: 0; text-wrap: balance; }
+  .thanks::before { content: '“'; display: block; font: 800 8cqw/.6 Georgia, serif; color: var(--menta); margin-bottom: .6cqw; }
+  .ask { align-self: flex-start; background: #fff; color: var(--blu); font: 800 1.8cqw var(--font); padding: .7cqw 2.1cqw; border-radius: 99cqw; }
+  /* aggancio: la frase della persona */
+  .quote { font: 800 4cqw/1.15 var(--font); letter-spacing: -.03em; margin: 0; color: var(--ink); text-wrap: balance; }
+  .quote::before { content: '“'; display: block; font: 800 10cqw/.55 Georgia, serif; color: var(--viola); margin-bottom: .4cqw; }
+  .persona { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .9cqw; padding: 3cqw 2.4cqw; }
+  .avatar { width: 11cqw; height: 11cqw; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--viola), var(--blu)); color: #fff;
+    font: 800 4cqw var(--font); box-shadow: 0 0 0 .7cqw #fff, 0 0 0 1.2cqw var(--menta); }
+  .persona b { font-size: 2cqw; margin-top: 1.2cqw; }
+  .persona .chi { display: inline-block; padding: .35cqw 1.1cqw; border-radius: 99cqw; background: var(--blu-50); color: var(--blu); font-size: 1.15cqw; font-weight: 600; }
+  .persona .gior { font-size: 1.15cqw; color: var(--muted); margin: .4cqw 0 0; line-height: 1.5; }
+  /* i numeri */
+  .nums { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1.8cqw; }
+  .num { padding: 2.2cqw 2.2cqw 2.4cqw; }
+  .num .n { font: 800 6cqw/1 var(--font); letter-spacing: -.04em; color: var(--blu); }
+  .num:nth-child(2) .n, .num:nth-child(2) .t { color: var(--viola); } .num:nth-child(3) .n, .num:nth-child(3) .t { color: var(--verde); }
+  .num .t { font: 800 2.2cqw/1.2 var(--font); color: var(--blu); }
+  .num .l { font: 700 1.6cqw/1.3 var(--font); margin-top: .6cqw; color: var(--ink); }
+  .num .c { font-size: 1.12cqw; color: var(--muted); margin-top: .9cqw; line-height: 1.5; }
+  .chiusura .num { border: 0; }
+  .chiusura .num:nth-child(1) { background: linear-gradient(135deg, var(--notte-2), var(--blu)); color: #fff; }
+  .chiusura .num:nth-child(1) .n, .chiusura .num:nth-child(1) .t, .chiusura .num:nth-child(1) .l { color: #fff; }
+  .chiusura .num:nth-child(2) { background: var(--blu-50); } .chiusura .num:nth-child(3) { background: var(--verde-50); }
+  .strip { display: flex; align-items: center; gap: 1.2cqw; padding: 1.1cqw 1.6cqw; border-radius: 1.2cqw; background: var(--rosso-50); border: 1px solid var(--rosso-chiaro); font-size: 1.25cqw; color: var(--testo); line-height: 1.45; }
+  .strip b { flex: none; padding: .3cqw .9cqw; border-radius: 99cqw; background: var(--rosso-chiaro); color: var(--rosso); font-size: 1cqw; }
+  .strip.msg { background: var(--blu-50); border: 0; border-left: .6cqw solid var(--viola); font: 700 1.65cqw var(--font); color: var(--ink); }
+  /* la squadra */
+  .squad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2cqw; }
+  .ag { display: grid; grid-template-columns: auto 1fr; gap: .4cqw 1cqw; align-items: start; padding: 1.3cqw 1.4cqw; }
+  .ag .ico { grid-row: span 2; width: 3.6cqw; height: 3.6cqw; border-radius: .9cqw; background: var(--blu); color: #fff; display: grid; place-items: center; font: 800 1.3cqw var(--font); }
+  .ag b { font-size: 1.3cqw; line-height: 1.25; color: var(--ink); }
+  .ag p { margin: 0; font-size: 1cqw; color: var(--muted); line-height: 1.45; }
+  .ag .tag { display: inline-block; margin-left: .4cqw; padding: .1cqw .7cqw; border-radius: 99cqw; background: var(--blu-chiaro); color: var(--blu); font: 700 .78cqw var(--font); vertical-align: middle; }
+  .ag.um { background: var(--verde-50); border-color: var(--verde-chiaro); } .ag.um .ico { background: var(--verde-chiaro); color: var(--verde); border-radius: 50%; }
+  .ico svg { width: 2cqw; height: 2cqw; }
+  /* la demo */
+  .bubble { align-self: flex-start; max-width: 100%; background: var(--blu); color: #fff; padding: 1.2cqw 1.6cqw; border-radius: 1.6cqw 1.6cqw 1.6cqw .4cqw; font-size: 1.4cqw; line-height: 1.45; }
+  .bubble + .bubble { background: var(--carta); color: var(--ink); border: 1px solid var(--linea); }
+  .graph { padding: 1.4cqw; }
+  .graph svg { width: 100%; height: auto; max-height: 52cqh; display: block; }
+  .gn rect { fill: #fff; stroke: var(--blu); stroke-width: 2.5; } .gn.umano rect { fill: var(--verde-chiaro); stroke: #10b981; }
+  .gn.ingresso rect, .gn.uscita rect { fill: #f1f5f9; stroke: #94a3b8; }
+  .gn text { font: 600 17px var(--font); fill: var(--ink); }
+  .ge path { fill: none; stroke: #94a3b8; stroke-width: 2.4; } .ge.back path { stroke-dasharray: 7 6; stroke: var(--rosso); }
+  .demo-btn { align-self: flex-start; font: 700 1.6cqw var(--font); padding: .9cqw 2.2cqw; border-radius: 99cqw; border: 0; background: var(--blu); color: #fff; cursor: pointer; box-shadow: 0 .5cqw 1.4cqw #1d4ed84d; }
+  .demo-btn:hover { background: var(--blu-scuro); }
+  /* la svolta */
+  .case { font-size: 1.4cqw; color: var(--muted); margin: 0; line-height: 1.45; } .case b { color: var(--ink); }
+  .flow { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3cqw; }
+  .step { position: relative; }
+  .step .h { display: inline-block; padding: .3cqw .9cqw; border-radius: 99cqw; font: 700 .9cqw var(--font); letter-spacing: .08em; text-transform: uppercase; margin-bottom: .9cqw; }
+  .step p { margin: 0; font-size: 1.4cqw; line-height: 1.45; color: var(--testo); }
+  .step.atteso .h { background: var(--blu-chiaro); color: var(--blu); }
+  .step.rotto { background: var(--rosso-50); border-color: var(--rosso-chiaro); } .step.rotto .h { background: var(--rosso-chiaro); color: var(--rosso); }
+  .step.ok { background: var(--verde-50); border-color: var(--verde-chiaro); } .step.ok .h { background: var(--verde-chiaro); color: var(--verde); }
+  .step:not(:last-child)::after { content: '→'; position: absolute; right: -2.3cqw; top: 50%; transform: translateY(-50%); font: 700 1.8cqw var(--font); color: #94a3b8; }
+  .badge-tag { display: inline-flex; align-self: flex-start; padding: .45cqw 1.2cqw; border-radius: 99cqw; background: var(--rosso-chiaro); color: var(--rosso); font: 700 1cqw var(--font); letter-spacing: .08em; text-transform: uppercase; }
+  /* cosa resta umano */
+  .hum { display: flex; flex-direction: column; gap: 1.1cqw; }
+  .shield { display: flex; flex-direction: column; gap: .9cqw; border: 0; background: linear-gradient(150deg, var(--notte-2), var(--blu)); color: #fff; }
+  .shield .lab { color: #bfdbfe; }
+  .shield .f { font: 800 2.6cqw/1.1 var(--font); letter-spacing: -.02em; }
+  .shield .fn { font-size: 1.15cqw; color: #dbeafe; }
+  .shield .r { margin-top: .6cqw; padding-top: 1cqw; border-top: 1px solid #ffffff33; font-size: 1.2cqw; line-height: 1.5; }
+  .resta { font-size: 1.35cqw; line-height: 1.5; margin: 0; color: var(--testo); }
+  /* comparsa */
+  .slide .main > *, .slide .cols > * > * { animation: su .5s cubic-bezier(.2,.7,.2,1) both; }
+  .slide .main > *:nth-child(2), .slide .cols > *:nth-child(2) > * { animation-delay: .12s; }
+  .slide .main > *:nth-child(3) { animation-delay: .24s; } .slide .main > *:nth-child(4) { animation-delay: .36s; }
+  @keyframes su { from { opacity: 0; transform: translateY(1.2cqw); } }
+  @media (prefers-reduced-motion: reduce) { .slide * { animation: none !important; } }
+  /* strumenti di chi parla */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 5px; background: #ffffff1a; z-index: 3; }
+  .bar > span { display: block; height: 100%; background: var(--cielo); transition: width .5s; }
+  .bar.over > span { background: #ef4444; }
+  .notes { position: fixed; left: 0; right: 0; bottom: 5px; max-height: 45vh; overflow: auto; background: #fffffff5; color: var(--ink); padding: 14px 22px; font-size: 18px; line-height: 1.5; white-space: pre-wrap; display: none; box-shadow: 0 -6px 18px #0006; z-index: 4; }
+  .notes.on { display: block; }
+  .notes .meta { font: 700 13px var(--font); color: var(--blu); margin-bottom: 6px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .help { position: fixed; top: 10px; right: 14px; color: #fffc; font: 12px var(--font); background: #0009; padding: 4px 10px; border-radius: 99px; z-index: 5; }
+  .demo { position: fixed; inset: 0; z-index: 10; background: #0b1020; display: none; }
+  .demo.on { display: block; }
+  @media print { .bar, .notes, .help, .demo, .demo-btn { display: none !important; } }
+`;
+
+// Il codice delle slide nel file: usa D, mountProtoApp (se c'è il prototipo) e il DOM.
+const SLIDE_JS = String.raw`
+const LOGO = ${JSON.stringify(AIMPRO_LOGO).replace(/<\//g, '<\\/')};
+const NOME = ${JSON.stringify(AIMPRO_NOME)};
 const PROTO = JSON.parse(document.getElementById('dati-prototipo').textContent);
 const demoBox = document.getElementById('demo');
 let demoMontata = false;
@@ -393,15 +632,157 @@ function apriDemo() {
 function chiudiDemo() { demoBox.classList.remove('on'); document.activeElement?.blur?.(); }
 let i = 0, start = null, notesOn = false;
 const stage = document.getElementById('stage'), notes = document.getElementById('notes'), bar = document.getElementById('bar');
-const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; n.textContent = text; return n; };
+/** Un elemento con classe e figli (testo come testo, mai come HTML). */
+const h = (tag, cls, ...kids) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false && k !== '') n.append(k instanceof Node ? k : String(k));
+  return n;
+};
+const fromSvg = (s) => { const t = document.createElement('template'); t.innerHTML = s; return t.content.firstChild; }; // solo SVG costanti
+const PERSONA_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2" fill="currentColor"/><path d="M3.5 21c.8-4.4 4.2-7 8.5-7s7.7 2.6 8.5 7z" fill="currentColor"/></svg>';
+const LIVELLO = { approva: 'approva ogni risposta', decide: 'decide', informato: 'è informata' };
 const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const brand = () => h('div', 'brand', fromSvg(LOGO));
+const top = (s) => h('div', 'top', h('div', 'kicker', s.kicker), brand());
+const foot = () => h('div', 'foot', h('span', '', D.tf + ' · ' + D.titolo),
+  h('div', 'dots', D.slides.map((_, k) => h('i', k === i ? 'on' : ''))), h('span', '', (i + 1) + ' / ' + D.slides.length));
+const titolo = (s) => h('h2', s.big.length > 70 || /[→⇄]/.test(s.big) ? 'lungo' : '', s.big);
+const media = (s) => { const im = document.createElement('img'); im.className = 'media'; im.src = s.img; im.alt = ''; return im; };
+const conMedia = (s, ...kids) => (s.img ? h('div', 'cols', h('div', 'main', kids), h('div', '', media(s))) : kids);
+
+function numeri(list) {
+  return h('div', 'nums', list.map((x) => h('div', 'card num',
+    x.num ? h('div', 'n', x.num) : h('div', 't', x.label),
+    x.num && x.label ? h('div', 'l', x.label) : null,
+    x.ctx ? h('div', 'c', x.ctx) : null)));
+}
+function scheda(a, umano) {
+  return h('div', 'card ag' + (umano ? ' um' : ''),
+    h('div', 'ico', umano ? fromSvg(PERSONA_ICO) : a.iniziali),
+    h('b', '', a.nome, a.socratico ? h('span', 'tag', 'fa domande') : null),
+    h('p', '', umano ? (LIVELLO[a.livello] || a.livello) + (a.nota ? ' · ' + a.nota : '') : a.ruolo));
+}
+function disegnaGrafo(G) {
+  const NS = 'http://www.w3.org/2000/svg', W = 170, H = 56;
+  const S = (tag, at, ...kids) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); for (const c of kids) n.append(c); return n; };
+  const xs = G.nodi.map((n) => n.x), ys = G.nodi.map((n) => n.y);
+  const x0 = Math.min(...xs) - 20, y0 = Math.min(...ys) - 44, w = Math.max(...xs) + W + 20 - x0, hh = Math.max(...ys) + H + 20 - y0;
+  const svg = S('svg', { viewBox: x0 + ' ' + y0 + ' ' + w + ' ' + hh, role: 'img', 'aria-label': 'Il workflow' });
+  svg.append(S('defs', {}, S('marker', { id: 'fr', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, S('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#8f8aa8' }))));
+  const by = Object.fromEntries(G.nodi.map((n) => [n.key, n]));
+  for (const f of G.frecce) {
+    const a = by[f.da], b = by[f.a];
+    if (!a || !b) continue;
+    let d;
+    if (f.ritorno) { const t = Math.min(a.y, b.y) - 36; d = 'M' + (a.x + W / 2) + ',' + a.y + ' C' + (a.x + W / 2) + ',' + t + ' ' + (b.x + W / 2) + ',' + t + ' ' + (b.x + W / 2) + ',' + b.y; }
+    else if (Math.abs(a.x - b.x) < 10) { const dn = b.y > a.y; d = 'M' + (a.x + W / 2) + ',' + (dn ? a.y + H : a.y) + ' L' + (b.x + W / 2) + ',' + (dn ? b.y : b.y + H); }
+    else { const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, m = (x1 + x2) / 2; d = 'M' + x1 + ',' + y1 + ' C' + m + ',' + y1 + ' ' + m + ',' + y2 + ' ' + x2 + ',' + y2; }
+    svg.append(S('g', { class: 'ge' + (f.ritorno ? ' back' : '') }, S('path', { d, 'marker-end': 'url(#fr)' })));
+  }
+  for (const n of G.nodi) {
+    const nome = n.nome.length > 19 ? n.nome.slice(0, 18) + '…' : n.nome;
+    svg.append(S('g', { class: 'gn ' + n.tipo }, S('rect', { x: n.x, y: n.y, width: W, height: H, rx: n.tipo === 'umano' ? 28 : 12 }),
+      S('text', { x: n.x + W / 2, y: n.y + H / 2 + 5, 'text-anchor': 'middle' }, (n.tipo === 'umano' ? '👤 ' : '') + nome)));
+  }
+  return svg;
+}
+
+/** La rete di punti luminosi delle slide blu (come l'immagine del sito): sempre la stessa, generata. */
+function rete() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const S = (tag, at) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); return n; };
+  let seme = 7;
+  const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
+  const punti = [];
+  for (let k = 0; k < 60; k += 1) {
+    const x = 50 + Math.pow(caso(), .8) * 50, y = 4 + caso() * 92; // più fitta a destra, lontano dal testo
+    punti.push([x * 16, y * 9]);
+  }
+  const svg = S('svg', { class: 'rete', viewBox: '0 0 1600 900', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' });
+  for (let a = 0; a < punti.length; a += 1) {
+    for (let b = a + 1; b < punti.length; b += 1) {
+      const dx = punti[a][0] - punti[b][0], dy = punti[a][1] - punti[b][1];
+      if (dx * dx + dy * dy < 150 * 150) svg.append(S('line', { x1: punti[a][0], y1: punti[a][1], x2: punti[b][0], y2: punti[b][1] }));
+    }
+  }
+  punti.forEach(([x, y], k) => {
+    const r = 1.6 + (k % 5) * .7;
+    svg.append(S('circle', { class: 'glow', cx: x, cy: y, r: r * 3.2 }), S('circle', { cx: x, cy: y, r }));
+  });
+  return svg;
+}
+
+const VISTE = {
+  copertina(s, box) {
+    box.classList.add('blu');
+    box.append(rete(),
+      h('div', 'top', h('div', 'logo-big', fromSvg(LOGO)), null),
+      h('div', 'main', h('div', 'kicker', 'Il pitch · ' + s.kicker), h('h1', 'cover-title', s.big), s.small ? h('p', 'cover-sub', s.small) : null,
+        s.membri.length ? h('div', 'team', s.membri.map((m) => h('span', '', m))) : null),
+      h('div', 'foot', h('span', 'claim', 'AIM-PRO Lab · ' + NOME), h('span', '', '')));
+    return true;
+  },
+  grazie(s, box) {
+    box.classList.add('blu');
+    box.append(rete(),
+      h('div', 'top', h('div', 'kicker', s.kicker), h('div', 'brand', fromSvg(LOGO))),
+      h('div', 'main', h('p', 'thanks', s.big), h('div', 'ask', s.small),
+        s.membri.length ? h('div', 'team', h('span', '', D.tf), s.membri.map((m) => h('span', '', m))) : null),
+      foot());
+    return true;
+  },
+  citazione(s) {
+    const pe = s.persona;
+    const q = s.big.replace(/^\s*[«"“]\s*|\s*[»"”]\s*$/g, '');
+    const testo = h('div', 'main', h('p', 'quote', q));
+    if (s.img) return h('div', 'cols', testo, h('div', '', media(s)));
+    if (!pe) return testo;
+    return h('div', 'cols', testo, h('div', 'card persona', h('div', 'avatar', pe.iniziali), h('b', '', pe.nome), pe.chi ? h('span', 'chi', pe.chi) : null,
+      pe.frase && !pe.frase.includes(q.replace(/[.!?]+$/, '')) ? h('p', 'gior', '«' + pe.frase + '»') : pe.giornata ? h('p', 'gior', pe.giornata) : null));
+  },
+  numeri(s) {
+    const daSlide = s.numeri.length >= 2 && s.big.includes('·');
+    return conMedia(s, daSlide ? null : titolo(s), s.numeri.length ? numeri(s.numeri) : null,
+      s.toccata && s.toccata.testo ? h('div', 'strip', h('b', '', 'Anche chi non lo usa · ' + s.toccata.nome), h('span', '', s.toccata.testo)) : null);
+  },
+  squadra(s) {
+    return conMedia(s, titolo(s), h('div', 'squad', s.agenti.map((a) => scheda(a, false)), s.umani.map((u) => scheda(u, true))));
+  },
+  demo(s) {
+    const sinistra = h('div', 'main', titolo(s),
+      s.casi.length ? h('p', 'lab', 'Il caso') : null, s.casi.map((c) => h('div', 'bubble', c)),
+      s.demo ? (() => { const b = h('button', 'demo-btn', '▶ Avvia il prototipo (D)'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); apriDemo(); }); return b; })() : null);
+    const destra = s.img ? media(s) : s.grafo ? h('div', 'card graph', h('p', 'lab', 'Il workflow'), disegnaGrafo(s.grafo)) : null;
+    return destra ? h('div', 'cols wide', sinistra, h('div', '', destra)) : sinistra;
+  },
+  svolta(s) {
+    const st = s.storia;
+    return conMedia(s, st ? h('span', 'badge-tag', st.etichetta) : null, titolo(s),
+      st && st.caso ? h('p', 'case', h('b', '', 'Il caso: '), '«' + st.caso + '»') : null,
+      st && st.passi.length ? h('div', 'flow', st.passi.map((p) => h('div', 'card step ' + p.tono, h('div', 'h', p.titolo), h('p', '', p.testo)))) : null);
+  },
+  umano(s) {
+    const sx = h('div', 'main', titolo(s), s.umani.length ? h('div', 'hum', s.umani.map((u) => scheda(u, true))) : s.resta ? h('p', 'resta', s.resta) : null);
+    const dx = s.img ? media(s) : (s.fascia || s.rischio) ? h('div', 'card shield',
+      s.fascia ? [h('p', 'lab', "AI Act · la nostra fascia"), h('div', 'f', s.fascia), s.fasciaNota ? h('div', 'fn', s.fasciaNota) : null] : null,
+      s.supervisione ? h('div', 'fn', 'Supervisione: ' + s.supervisione) : null,
+      s.rischio ? h('div', 'r', h('b', '', 'Il rischio che resta: '), s.rischio) : null) : null;
+    return dx ? h('div', 'cols', sx, h('div', '', dx)) : sx;
+  },
+  chiusura(s) {
+    const tiles = s.numeri.length >= 2 ? h('div', 'nums chiusura', s.numeri.map((x) => h('div', 'card num',
+      x.num ? h('div', 'n', x.num) : h('div', 't', x.label), x.num && x.label ? h('div', 'l', x.label) : null))) : null;
+    return conMedia(s, tiles ? null : titolo(s), tiles, s.messaggio ? h('div', 'strip msg', s.messaggio) : null);
+  },
+};
+
 function show() {
   const s = D.slides[i];
-  const box = el('div', 'slide', '');
-  box.append(el('div', 'kicker', s.kicker), el('div', 'big', s.big));
-  if (s.small) box.append(el('div', 'small', s.small));
-  if (s.demo) { const b = el('button', 'demo-btn', '▶ Avvia il prototipo (D)'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); apriDemo(); }); box.append(b); }
-  box.append(el('div', 'foot', (i + 1) + ' / ' + D.slides.length));
+  const box = h('div', 'slide');
+  const vista = VISTE[s.tipo];
+  const r = vista ? vista(s, box) : null;
+  if (r !== true) box.append(top(s), r instanceof Node ? r : h('div', 'main', r || h('h2', '', s.big)), foot());
   stage.replaceChildren(box);
   tick();
 }
@@ -410,10 +791,8 @@ function tick() {
   const el2 = start ? (Date.now() - start) / 1000 : 0;
   bar.firstChild.style.width = Math.min(100, (el2 / D.totale) * 100) + '%';
   bar.classList.toggle('over', el2 > D.totale);
-  const meta = el('div', 'meta', '');
-  meta.append(el('span', '', '⏱ ' + mmss(el2) + ' / ' + mmss(D.totale)));
-  if (s.tempo) meta.append(el('span', '', 'questo momento: ' + s.tempo));
-  if (s.chi) meta.append(el('span', '', '🎤 ' + s.chi));
+  const meta = h('div', 'meta', h('span', '', '⏱ ' + mmss(el2) + ' / ' + mmss(D.totale)),
+    s.tempo ? h('span', '', 'questo momento: ' + s.tempo) : null, s.chi ? h('span', '', '🎤 ' + s.chi) : null);
   notes.replaceChildren(meta, document.createTextNode(s.note || ''));
   notes.classList.toggle('on', notesOn);
 }
@@ -432,14 +811,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
   else if (e.key === 'Home') { i = 0; show(); }
 });
-stage.addEventListener('click', (e) => go(e.clientX < innerWidth / 3 ? -1 : 1));
+stage.addEventListener('click', (e) => { if (e.target.closest('button')) return; go(e.clientX < innerWidth / 3 ? -1 : 1); });
 setInterval(tick, 1000);
 setTimeout(() => document.getElementById('help').remove(), 6000);
 show();
-}
-</script>
-</body>
-</html>
-`,
-  };
-}
+`;

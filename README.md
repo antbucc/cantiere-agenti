@@ -427,7 +427,8 @@ e non conta nel completamento né nei punti di tappa; ha il suo indicatore nel m
 | 6 · Cosa resta umano: limiti, rischi, controllo | 10% | Cap. 1, 11 (non-AI, fascia AI Act, supervisione, rischi) |
 | 7 · Impatto e richiesta, tornando all'aggancio | 10% | Cap. 1, 8, 12 (obiettivo, «per farlo diventare vero», lezioni) |
 
-Per ogni momento il gruppo scrive **cosa dice**, **cosa si vede** (facoltativo) e **chi parla**. Gli spunti dei capitoli
+Per ogni momento il gruppo scrive **cosa dice**, **cosa si vede** (facoltativo), **chi parla** e, se vuole, il link a
+un'**immagine** (una foto del mockup, del luogo, della squadra). Gli spunti dei capitoli
 compaiono già pronti, ma da ridire con parole proprie. La **durata si stima dal testo** (130 parole al minuto): una barra
 fissa in alto diventa rossa dove un momento è troppo lungo. Chiudono il pitch il **momento della platea** (alzata di mano,
 la sala che decide nel passo umano della demo…), **tre domande difficili** con risposta e la **prova generale** cronometrata.
@@ -441,7 +442,21 @@ la sua frase, il problema e l'obiettivo dal Capitolo 1. Propone poi i **casi pro
 
 **Sul palco:**
 - **▶ Prova con le slide** / **⬇ Scarica le slide con il prototipo**: un solo file `pitch-<task-force>.html`, che si apre
-  con un doppio clic anche senza internet. Una slide per momento, più apertura e chiusura. Frecce o clic per andare avanti,
+  con un doppio clic anche senza internet. Una slide per momento, più apertura e chiusura, nello **stile di [AIM-PRO](https://aim-pro.eu/)**: il
+  logo del progetto, il font Inter, il bianco e l'ardesia con il blu e le etichette a pillola del sito, il viola e il menta
+  del logo; copertina e chiusura sul blu notte con la rete di punti luminosi. Ogni momento ha la sua impaginazione, con le immagini costruite dai
+  dati del libro:
+  - **aggancio**: la frase in grande e la scheda della persona;
+  - **problema**: i numeri in riquadri, presi da «cosa si vede» (`1.400 al mese · 3 giorni · 40% riscrive`) con la frase
+    del Capitolo 1 che li spiega, e la persona toccata;
+  - **idea**: la squadra, con gli agenti e le persone nel ciclo;
+  - **demo**: il caso in fumetti e il grafo del workflow;
+  - **svolta**: il test fallito come «ci aspettavamo → è successo → abbiamo cambiato»;
+  - **cosa resta umano**: le persone nel ciclo e la fascia dell'AI Act;
+  - **chiusura**: i numeri dell'impatto (`Da 3 giorni a 24 ore` diventa «24 ore, invece di 3 giorni») e il messaggio.
+
+  Se un momento ha un'immagine, la slide la usa al posto di quella costruita. Durata: 3, 5, 7 o 10 minuti.
+  Frecce o clic per andare avanti,
   **N** per le note di chi parla (testo, chi parla, tempo del momento), **T** per azzerare il cronometro, **F** per lo
   schermo intero. La barra gialla in basso è il tempo: diventa rossa quando si sfora.
   **Dentro c'è anche il prototipo**: sulla slide della demo il pulsante **▶ Avvia il prototipo** (o il tasto **D**, da

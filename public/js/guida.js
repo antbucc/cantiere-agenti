@@ -145,6 +145,7 @@ export const FIELD_GUIDE = {
   'pitch.umano.dire': { cosa: 'I limiti dichiarati e il controllo umano.', buona: "Cosa resta a una persona e perché, la fascia dell'AI Act in una frase, almeno un rischio che resta, detto con onestà." },
   'pitch.chiusura.dire': { cosa: "L'ultima cosa che la platea sente.", buona: "L'impatto con la misura del Capitolo 1 (da X a Y), una richiesta concreta alla sala e un ritorno alla persona dell'aggancio." },
   'pitch.beat.slide': { cosa: 'Cosa vede la platea in questo momento.', buona: "Poche parole: una frase grande, un numero o un'immagine. Non il testo che dite: se la sala legge, non vi ascolta." },
+  'pitch.beat.img': { cosa: "Un'immagine per questo momento, al posto di quella che le slide costruiscono dai dati del libro.", buona: "Una foto vera vale più di un'icona: il mockup disegnato, il luogo, la persona (con il suo permesso). Un link https che si apra anche il giorno del pitch." },
   'pitch.beat.chi': { cosa: 'Chi parla in questo momento.', buona: 'Un nome per momento; meglio pochi passaggi di parola, preparati, che tutti a turno.' },
   'pitch.demo.caso': { cosa: 'Il caso che eseguite nella demo.', buona: "L'input esatto, scelto tra i casi tipici del Capitolo 9 e provato prima: mostra cosa fa il sistema e dove si ferma per una persona." },
   'pitch.demo.pianoB': { cosa: 'Cosa fate se la demo non funziona.', buona: "Un'alternativa pronta (simulazione, registro dell'esecuzione, uno screenshot), chi se ne accorge e cosa dice alla sala." },
@@ -165,7 +166,7 @@ export function guideKey(path) {
   if (p[0] === 'analisi' && /^out\d$/.test(p[1] || '')) return `analisi.out.${p[2]}`;
   if (p[0] === 'etica' && /^q\d+$/.test(p[1] || '')) return `etica.q.${p[2]}`;
   if (p[0] === 'competenze' && /^c\d$/.test(p[1] || '')) return `competenze.c.${p[2]}`;
-  if (p[0] === 'pitch' && BEAT_KEYS.includes(p[1]) && (p[2] === 'slide' || p[2] === 'chi')) return `pitch.beat.${p[2]}`;
+  if (p[0] === 'pitch' && BEAT_KEYS.includes(p[1]) && ['slide', 'chi', 'img'].includes(p[2])) return `pitch.beat.${p[2]}`;
   if (p[0] === 'pitch' && p[1] === 'domande' && p.length === 4) return `pitch.domande.${p[3]}`;
   return p.join('.');
 }

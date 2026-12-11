@@ -164,3 +164,25 @@ test('il pitch non entra nel libro', () => {
   assert.ok(!md.includes(ori.data.pitch.titolo));
   assert.equal(contaParole("L'Informatore risponde, citando 2 schede."), 5);
 });
+
+test('slide in stile AIM-PRO: un impaginato per momento, con i dati del libro come immagini', async () => {
+  const { slideNumeri } = await import('../public/js/pitch-core.js');
+  const D = JSON.parse(pitchSlidesHtml(ori, { groups }).html.match(/const D = (.*);\n/)[1]);
+  assert.deepEqual(D.slides.map((s) => s.tipo), ['copertina', 'citazione', 'numeri', 'squadra', 'demo', 'svolta', 'umano', 'chiusura', 'grazie']);
+  assert.equal(D.slides[1].persona.nome, 'Sara');
+  assert.ok(D.slides[3].agenti.length >= 3 && D.slides[3].umani.length >= 1);
+  assert.ok(D.slides[4].grafo.nodi.length > 0);
+  assert.match(D.slides[5].storia.etichetta, /^Test \d+ · (fallito|parziale)$/);
+  // i riquadri dei numeri: dalla frase della slide, con il pezzo di testo che li spiega
+  const n = slideNumeri('1.400 al mese · 3 giorni · 40% riscrive', 'Arrivano 1.400 segnalazioni al mese. Lo smistamento richiede 3 giorni lavorativi e il 40% dei cittadini scrive di nuovo.');
+  assert.deepEqual(n.map((x) => [x.num, x.label]), [['1.400', 'al mese'], ['3 giorni', ''], ['40%', 'riscrive']]);
+  assert.equal(n[2].ctx, 'Il 40% dei cittadini scrive di nuovo');
+  assert.deepEqual(slideNumeri('Da 3 giorni a 24 ore · 2 settimane di prova', '')[0], { num: '24 ore', label: 'invece di 3 giorni', ctx: '' });
+  // l'immagine scelta dal gruppo: solo link http(s) o immagini incorporate
+  const conImg = clone(ori);
+  conImg.data.pitch.aggancio.img = 'https://example.org/mockup.jpg';
+  conImg.data.pitch.problema.img = 'javascript:alert(1)';
+  const S = JSON.parse(pitchSlidesHtml(conImg, { groups }).html.match(/const D = (.*);\n/)[1]).slides;
+  assert.equal(S[1].img, 'https://example.org/mockup.jpg');
+  assert.equal(S[2].img, '');
+});

@@ -124,7 +124,8 @@ function beatCard(b, i, materials) {
     b.key === 'demo' ? demoBox() : null,
     h('div', { class: 'grid2' },
       field([...base, 'slide'], { label: BEAT_FIELDS[1].label, ph: BEAT_FIELDS[1].ph, rows: 1, hint: 'facoltativo' }),
-      field([...base, 'chi'], { label: BEAT_FIELDS[2].label, ph: BEAT_FIELDS[2].ph, multiline: false })));
+      field([...base, 'chi'], { label: BEAT_FIELDS[2].label, ph: BEAT_FIELDS[2].ph, multiline: false })),
+    field([...base, 'img'], { label: BEAT_FIELDS[3].label, ph: BEAT_FIELDS[3].ph, multiline: false, hint: 'facoltativo' }));
 }
 
 /** La demo usa il prototipo del Capitolo 8: provarla da qui, con il caso della demo, o scaricare l'app. */
