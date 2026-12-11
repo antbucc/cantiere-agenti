@@ -397,6 +397,56 @@ programma Python (`prototipo-<task-force>.py`, si esegue anche da terminale: `py
 `--modello` con `AI_BASE_URL`/`AI_MODEL` o `ANTHROPIC_API_KEY`). Il progetto LaTeX (.zip) contiene in `prototipi/` sia
 l'app `.html` sia il `.py`.
 
+## Il pitch del progetto (dopo il libro)
+
+Oltre alla sua parte del libro, ogni Task Force prepara il **pitch**: la storia dietro il progetto, da raccontare davanti a
+una platea per coinvolgerla. Si apre dal menu, sotto la Verifica finale (**★ Il pitch**, `#/s/pitch`). Non entra nel libro
+e non conta nel completamento né nei punti di tappa; ha il suo indicatore nel menu e nella Verifica finale.
+
+**Le linee guida.** Prima la preparazione: titolo, platea, durata (3, 5 o 7 minuti) e **un messaggio da ricordare**
+(al massimo 15 parole). Poi l'**arco in sette momenti**, ognuno con una domanda guida, tre consigli e la sua quota di tempo:
+
+| Momento | Quota | Da dove prendere il materiale |
+| --- | --- | --- |
+| 1 · L'aggancio: una persona, una scena, un numero | 7% | Cap. 1–2 (frase tipica, giornata, problema) |
+| 2 · Il problema: perché conta, per chi, quanto costa | 13% | Cap. 1 (problema, processo, stakeholder), persona toccata |
+| 3 · L'idea: la squadra di agenti | 20% | Cap. 5–7 (agenti, persone nel ciclo, ultima parola) |
+| 4 · La demo, con il caso preparato e il piano B | 23% | Cap. 8–9 (cosa ha funzionato, casi tipici, registro) |
+| 5 · La svolta: dove si è rotto e cosa avete cambiato | 17% | Cap. 6, 9, 10 (test falliti, versioni del prompt, Consiglio) |
+| 6 · Cosa resta umano: limiti, rischi, controllo | 10% | Cap. 1, 11 (non-AI, fascia AI Act, supervisione, rischi) |
+| 7 · Impatto e richiesta, tornando all'aggancio | 10% | Cap. 1, 8, 12 (obiettivo, «per farlo diventare vero», lezioni) |
+
+Per ogni momento il gruppo scrive **cosa dice**, **cosa si vede** (facoltativo) e **chi parla**. Gli spunti dei capitoli
+compaiono già pronti, ma da ridire con parole proprie. La **durata si stima dal testo** (130 parole al minuto): una barra
+fissa in alto diventa rossa dove un momento è troppo lungo. Chiudono il pitch il **momento della platea** (alzata di mano,
+la sala che decide nel passo umano della demo…), **tre domande difficili** con risposta e la **prova generale** cronometrata.
+In fondo ci sono sette regole per coinvolgere la platea.
+
+**La demo usa il prototipo del Capitolo 8.** Nel momento «La demo» ci sono **▶ Prova la demo nel prototipo** (l'app si apre
+sopra la pagina, con il caso della demo già scritto e il modello del corso o la simulazione) e **⬇ Scarica l'app del
+prototipo**. L'app del prototipo, ovunque si apra (Capitolo 8, pitch, file scaricato), mostra prima **la scena**: la persona,
+la sua frase, il problema e l'obiettivo dal Capitolo 1. Propone poi i **casi pronti** con un clic: i casi tra «» del campo
+«Il caso che eseguite» del pitch, poi i test tipici e al limite del Capitolo 9.
+
+**Sul palco:**
+- **▶ Prova con le slide** / **⬇ Scarica le slide con il prototipo**: un solo file `pitch-<task-force>.html`, che si apre
+  con un doppio clic anche senza internet. Una slide per momento, più apertura e chiusura. Frecce o clic per andare avanti,
+  **N** per le note di chi parla (testo, chi parla, tempo del momento), **T** per azzerare il cronometro, **F** per lo
+  schermo intero. La barra gialla in basso è il tempo: diventa rossa quando si sfora.
+  **Dentro c'è anche il prototipo**: sulla slide della demo il pulsante **▶ Avvia il prototipo** (o il tasto **D**, da
+  qualunque slide) apre l'app a tutto schermo, con la scena e il caso della demo; **Esc** torna alle slide e la demo resta
+  dov'era. Chi risponde si sceglie in alto, come nell'app scaricata: simulazione, Ollama sul computer o Claude con una chiave.
+- **⬇ Solo il prototipo (.html)**: l'app del Capitolo 8, per chi preferisce tenerla in una finestra a parte.
+- **⬇ Copione (.md)**: tutto il pitch in Markdown, da stampare. Gli stessi pulsanti sono anche in **Esporta**.
+
+**Maia** accompagna anche il pitch: ha una scheda per ogni campo, un percorso guidato (prima segnala se il pitch è troppo
+lungo, poi la preparazione e i momenti in ordine) e la voce «Pitch» nel glossario. Le regole non cambiano: aiuta a
+scegliere e a tagliare, ma non scrive il pitch al posto del gruppo.
+
+L'esempio **Orientamento** contiene un pitch completo di 5 minuti, da mostrare in aula.
+Dove modificare le linee guida: [public/js/pitch-core.js](public/js/pitch-core.js) (`PITCH_BEATS`, `PITCH_FIELDS`, tempi,
+copione, slide); la pagina è in [public/js/pitch.js](public/js/pitch.js).
+
 ## Riusare gli agenti di altre Task Force
 
 Mentre lavorano, i gruppi possono riusare gli agenti degli altri:

@@ -6,6 +6,8 @@ import { h, progressBar, refreshBindings, refreshLive, resetLive, dialog, toast 
 import { RENDERERS, setRerender, structureSignature } from './sections.js';
 import * as pages from './pages.js';
 import * as socratico from './socratico.js';
+import { pitchPage } from './pitch.js';
+import { pitchStatus } from './pitch-core.js';
 import { SECTIONS, completion } from './model.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -13,7 +15,7 @@ const main = $('#main');
 const nav = $('#nav');
 
 // ---------------------------------------------------------------------------
-// Router (hash): #/taskforce, #/s/<sezione>, #/verifica, #/lavagna, #/registro, #/esporta
+// Router (hash): #/taskforce, #/s/<sezione> (anche #/s/pitch), #/verifica, #/lavagna, #/registro, #/esporta
 // ---------------------------------------------------------------------------
 
 function route() {
@@ -24,10 +26,12 @@ function route() {
 let lastSig = '';
 
 /** Disegna la vista corrente; mantiene il focus e la posizione del cursore. */
+const VIEWS = { ...RENDERERS, pitch: pitchPage };
+
 function render() {
   const r = route();
   const needsGroup = r.kind === 's' || r.kind === 'verifica';
-  if (!r.kind || (needsGroup && !store.state.doc) || (r.kind === 's' && !RENDERERS[r.arg])) {
+  if (!r.kind || (needsGroup && !store.state.doc) || (r.kind === 's' && !VIEWS[r.arg])) {
     location.replace(store.state.doc ? '#/s/scenario' : '#/taskforce');
     return;
   }
@@ -37,7 +41,7 @@ function render() {
 
   resetLive();
   let view;
-  if (r.kind === 's') view = RENDERERS[r.arg]();
+  if (r.kind === 's') view = VIEWS[r.arg]();
   else if (r.kind === 'taskforce') view = pages.taskforce();
   else if (r.kind === 'verifica') view = pages.verifica();
   else if (r.kind === 'lavagna') view = pages.lavagna(render);
@@ -103,7 +107,15 @@ function renderNav() {
       h('div', { class: 'small' }, h('span', { class: 'mono' }, String(c.puntiPotenziali)), ` punti di tappa potenziali · ${c.complete}/${SECTIONS.length} capitoli completi`)),
     h('div', { class: 'nav-block venerdi' }, h('h2', {}, 'Venerdì · progettare'), SECTIONS.filter((s) => s.giorno === 'venerdi').map(item)),
     h('div', { class: 'nav-block sabato' }, h('h2', {}, 'Sabato · costruire e valutare'), SECTIONS.filter((s) => s.giorno === 'sabato').map(item)),
-    h('a', { class: 'nav-item verify' + (r.kind === 'verifica' ? ' on' : ''), href: '#/verifica' }, h('span', { class: 'nav-num' }, '✓'), h('span', { class: 'nav-title' }, 'Verifica finale')));
+    h('a', { class: 'nav-item verify' + (r.kind === 'verifica' ? ' on' : ''), href: '#/verifica' }, h('span', { class: 'nav-num' }, '✓'), h('span', { class: 'nav-title' }, 'Verifica finale')),
+    h('div', { class: 'nav-block pitch' }, h('h2', {}, 'Dopo il libro · raccontarlo'), (() => {
+      const pct = pitchStatus(doc).pct;
+      return h('a', { class: `nav-item day-pitch${r.kind === 's' && r.arg === 'pitch' ? ' on' : ''}${pct === 100 ? ' done' : ''}`, href: '#/s/pitch' },
+        h('span', { class: 'nav-num mono' }, '★'),
+        h('span', { class: 'nav-title' }, 'Il pitch'),
+        h('span', { class: 'nav-pct mono' }, `${pct}%`),
+        progressBar(pct));
+    })()));
 }
 
 // ---------------------------------------------------------------------------

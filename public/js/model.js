@@ -161,7 +161,7 @@ export function emptyDoc({ settore = '', membri = '' } = {}) {
     titolo: '', sintesi: '', settore, membri,
     scenario: {}, personas: {}, stories: {}, mockup: {}, agents: {},
     workflow: { steps: {} }, prototipo: {}, tests: {}, testsNote: {}, analisi: {},
-    etica: { bilancio: {} }, competenze: {},
+    etica: { bilancio: {} }, competenze: {}, pitch: {},
   };
 }
 

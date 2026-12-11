@@ -48,7 +48,13 @@ const STILE = `
 .pa-run { max-width: 940px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 820px) { .pa-graph { max-height: 30vh; } }
 .pa-reply-label { margin: 10px 0 0; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--pa-primario); }
-.pa-reply-label + .pa-reply { margin-top: 4px; }
+.pa-reply-label + .pa-scena { border-left-color: var(--pa-giallo); background: color-mix(in srgb, var(--pa-giallo) 10%, var(--pa-carta)); }
+.pa-scena blockquote { margin: 6px 0; font-size: 1.05rem; font-weight: 600; }
+.pa-scena p { margin: 4px 0; font-size: .9rem; }
+.pa-casi { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.pa-caso { border: 1px dashed var(--pa-primario); background: transparent; color: var(--pa-primario); border-radius: 99px; padding: 3px 10px; font-size: .8rem; font-weight: 600; cursor: pointer; text-align: left; }
+.pa-caso:hover { background: color-mix(in srgb, var(--pa-primario) 10%, transparent); }
+.pa-reply { margin-top: 4px; }
 .pa-n rect { fill: var(--pa-carta); stroke: var(--pa-linea); stroke-width: 2; transition: fill .3s, stroke .3s; }
 .pa-n.agente rect { stroke: var(--pa-primario); }
 .pa-n.umano rect { stroke: var(--pa-giallo); }
@@ -340,6 +346,8 @@ function graphView(D) {
  * @param opts.chiama     async (idModello, { tipo, agente, sistema, messaggio, temperatura }) → testo
  * @param opts.autonomo   true nel file .html: mostra le impostazioni per Ollama e Claude
  * @param opts.alRegistro facoltativo: (registro, modalità) → void («Inserisci nel Capitolo 8»)
+ * @param opts.caso       facoltativo: il testo con cui si apre l'ingresso (es. il caso della demo del pitch)
+ * D.scena (persona, frase, problema) e D.casi ([{ etichetta, testo }]) sono facoltativi: mostrano lo scenario e i casi pronti
  */
 export function mountProtoApp(root, D, opts = {}) {
   if (!document.getElementById('pa-stile')) document.head.append(el('style', { id: 'pa-stile' }, STILE));
@@ -435,6 +443,13 @@ export function mountProtoApp(root, D, opts = {}) {
     const g = graphView(D);
     graphBox.replaceChildren(g.el);
     run.replaceChildren();
+    if (D.scena && (D.scena.frase || D.scena.problema)) {
+      run.append(el('div', { class: 'pa-card pa-scena' },
+        el('h3', {}, '🎬 La scena', D.scena.persona ? el('span', { class: 'pa-chip' }, D.scena.persona) : null),
+        D.scena.frase ? el('blockquote', {}, D.scena.frase) : null,
+        D.scena.problema ? el('p', {}, el('b', {}, 'Il problema: '), D.scena.problema) : null,
+        D.scena.obiettivo ? el('p', {}, el('b', {}, 'Cosa vogliamo: '), D.scena.obiettivo) : null));
+    }
     const mai = new Promise(() => {});
     let simCard = null;
     const io = {
@@ -454,9 +469,14 @@ export function mountProtoApp(root, D, opts = {}) {
       },
       input: (n) => (!vivo() ? mai : attendi((done) => {
         const ta = el('textarea', { placeholder: 'Scrivete il caso, come arriverebbe davvero: per esempio la richiesta di una persona', 'aria-label': `Input: ${n.nome}` });
+        if (opts.caso) ta.value = opts.caso;
         const go = () => { if (ta.value.trim()) done(ta.value.trim(), ta.value.trim()); else ta.focus(); };
         ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) go(); });
-        return el('div', { class: 'pa-card ingresso' }, el('h3', {}, `▶ ${n.nome}`), el('p', { class: 'pa-note' }, 'Da dove parte il caso.'), ta,
+        const casi = (D.casi || []).filter((c) => c && c.testo);
+        return el('div', { class: 'pa-card ingresso' }, el('h3', {}, `▶ ${n.nome}`), el('p', { class: 'pa-note' }, 'Da dove parte il caso.'),
+          casi.length ? el('div', { class: 'pa-casi', role: 'group', 'aria-label': 'Casi pronti' },
+            casi.map((c) => el('button', { class: 'pa-caso', type: 'button', title: c.testo, onclick: () => { ta.value = c.testo; ta.focus(); } }, c.etichetta))) : null,
+          ta,
           el('div', { class: 'pa-actions' }, el('button', { class: 'pa-btn primary', type: 'button', onclick: go }, 'Avvia il workflow')));
       })),
       agente: (n, ag, messaggio) => (!vivo() ? mai : attendi((done) => {

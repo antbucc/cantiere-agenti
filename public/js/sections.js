@@ -463,7 +463,7 @@ async function copyPython() {
 }
 
 let protoAppSource = null;
-async function downloadApp() {
+export async function downloadApp() {
   const { own, groups } = activeGroups();
   try {
     protoAppSource ??= await (await fetch('js/proto-app.js')).text();
@@ -476,8 +476,8 @@ async function downloadApp() {
   toast(`Scaricato ${r.nomeFile}: apritelo con un doppio clic.`);
 }
 
-/** «▶ Prova il prototipo»: l'app a tutto schermo, sopra il capitolo. */
-function openRunner() {
+/** «▶ Prova il prototipo»: l'app a tutto schermo, sopra il capitolo (o sopra il pitch, con il caso della demo). */
+export function openRunner({ caso = '' } = {}) {
   const { own, groups } = activeGroups();
   const D = protoData(own, { groups });
   if (!D) return toast('Prima componete un workflow nel Capitolo 7.', 'error');
@@ -492,6 +492,7 @@ function openRunner() {
   document.body.append(overlay);
   document.body.classList.add('proto-open');
   mountProtoApp(box, D, {
+    caso,
     modelli,
     modo: modelli.length ? 'corso' : 'simulazione',
     chiudi,
@@ -542,7 +543,7 @@ function prototipo() {
           h('ul', {}, r.checks.map((c) => h('li', { class: c.ok ? 'ok' : 'no' }, c.ok ? '✓ ' : '○ ', c.label, !c.ok && c.detail ? h('small', {}, ` · ${c.detail}`) : null))));
       })),
     h('div', { class: 'proto-launch' },
-      h('button', { class: 'btn primary proto-play', type: 'button', onclick: openRunner }, '▶ Prova il prototipo'),
+      h('button', { class: 'btn primary proto-play', type: 'button', onclick: () => openRunner() }, '▶ Prova il prototipo'),
       h('button', { class: 'btn', type: 'button', onclick: downloadApp }, '⬇ Scarica l\'app'),
       h('p', { class: 'small muted' }, h('b', {}, appName), ': un solo file, si apre con un doppio clic nel browser, anche senza internet (in simulazione). Per far rispondere un modello: Ollama sul computer o una chiave di Claude, da scegliere in alto nell\'app.')),
     sub('La prova'),

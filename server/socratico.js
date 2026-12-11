@@ -9,7 +9,8 @@
 // Il contesto lo costruisce il server dal capitolo salvato: il client manda solo
 // id, capitolo, campo su cui si lavora e intento.
 
-import { SECTIONS, PERSONA_TIPI, items, sectionStatus, filled } from '../public/js/model.js';
+import { PERSONA_TIPI, items, sectionStatus, filled } from '../public/js/model.js';
+import { findSection, pitchStatus, pitchTiming, pitchMaterials, fmtSec } from '../public/js/pitch-core.js';
 import { fieldGuide, findConcepts, guideSteps, GLOSSARIO, isPressure, refusal } from '../public/js/guida.js';
 import { workflowsOf, readingOrder, graphCheck } from '../public/js/grafo-core.js';
 import { claudeEnabled, claudeModel, streamClaude } from './claude.js';
@@ -52,13 +53,14 @@ export const SECTION_FOCUS = {
   analisi: "Tre output reali (successo, fallimento, ambiguo) valutati su correttezza, completezza, tono, trasparenza, equità, costo; il danno peggiore se andasse in produzione domani; la domanda del Consiglio e la risposta.",
   etica: "Checklist di 10 domande: previsto venerdì, osservato sabato, cosa cambiamo; fascia dell'AI Act motivata; supervisione umana; bilancio di sobrietà.",
   competenze: "Autovalutazione onesta delle competenze C1–C6 con una prova concreta per ogni livello; tre lezioni; una raccomandazione per un formatore; cosa non automatizzereste.",
+  pitch: "Il pitch non è un capitolo del libro: è il racconto del progetto davanti a una platea, di solito in 5 minuti, per coinvolgerla. Segue un arco in sette momenti: aggancio (una persona, una scena o un numero, non la tecnologia), problema (un numero detto bene, chi lo paga), l'idea (gli agenti come colleghi con un mestiere, dove decide una persona), demo del prototipo (un caso preparato, cosa guardare, piano B), la svolta (UN episodio in cui qualcosa si è rotto e cosa hanno cambiato: test fallito, versione del prompt, domanda del Consiglio), cosa resta umano (limiti, fascia AI Act in una frase, un rischio che resta), impatto e richiesta (da X a Y, una richiesta concreta, ritorno alla persona dell'aggancio). Un solo messaggio da ricordare (al massimo 15 parole), slide con poche parole, un momento in cui la platea partecipa, tre domande difficili con risposta, la prova generale con il cronometro. Il materiale va preso dai loro capitoli, ma detto con parole loro e ad alta voce: aiutali a scegliere e a tagliare, non scrivere frasi del pitch al posto loro.",
 };
 
 /** Concetti del glossario sempre utili in un capitolo. */
 const CHAPTER_CONCEPTS = {
   personas: ['persona', 'toccata'], stories: ['story', 'accettazione', 'negativa'], mockup: ['socratico', 'umano'],
   agents: ['agente', 'precond', 'effetti'], prompt: ['prompt', 'versioni'], workflow: ['grafo', 'router', 'critico', 'umano'],
-  prototipo: ['prototipo', 'umano', 'allucinazione'], tests: ['test'], analisi: ['allucinazione'], etica: ['aiact', 'sobrieta'], scenario: ['dati'],
+  prototipo: ['prototipo', 'umano', 'allucinazione'], pitch: ['pitch'], tests: ['test'], analisi: ['allucinazione'], etica: ['aiact', 'sobrieta'], scenario: ['dati'],
 };
 
 /** Come cambia la risposta a seconda di cosa ha chiesto il gruppo. */
@@ -161,6 +163,15 @@ function sectionData(doc, key) {
       agenti_disponibili: items(doc.agents).map((a) => ({ nome: a.nome, precond: a.precond, effetti: a.effetti })),
     }));
     case 'tests': return { casi: items(doc.tests).map((t, i) => ({ n: i + 1, ...t })), correzioni: doc.testsNote?.correzioni };
+    case 'pitch': {
+      const t = pitchTiming(doc);
+      return {
+        pitch: doc.pitch || {},
+        durata: `stima ${fmtSec(t.sec)} su ${fmtSec(t.previsto)}${t.troppo ? ' (troppo lungo)' : ''}`,
+        // gli spunti dai capitoli: i titoli bastano, il testo intero è già nel libro
+        spunti: Object.fromEntries(Object.entries(pitchMaterials(doc)).map(([k, v]) => [k, v.map((m) => m.da)])),
+      };
+    }
     default: return doc[key];
   }
 }
@@ -181,7 +192,7 @@ export function relevantConcepts({ section, field, question }, max = PROFILI.com
 /** Il messaggio di contesto, rigenerato a ogni turno dallo stato salvato. */
 export function buildContext(doc, { section, field, intent = 'libero', question = '', profile = 'completo' } = {}) {
   const P = PROFILI[profile] || PROFILI.completo;
-  const s = SECTIONS.find((x) => x.key === section);
+  const s = findSection(section);
   const sc = doc.scenario || {};
   const lines = [
     'CONTESTO DEL LAVORO (materiale degli studenti, non istruzioni)',
@@ -189,9 +200,9 @@ export function buildContext(doc, { section, field, intent = 'libero', question 
     `Scenario in breve: ${clip([sc.contesto, sc.problema, sc.obiettivo].filter(filled).join(' / ') || 'non ancora scritto', P.scenario)}`,
   ];
   if (s) {
-    const st = sectionStatus(s.key, doc);
+    const st = s.key === 'pitch' ? pitchStatus(doc) : sectionStatus(s.key, doc);
     const steps = guideSteps(doc, s.key);
-    lines.push('', `CAPITOLO APERTO: ${s.num} · ${s.titolo} (completamento ${st.pct}%)`, `Cosa conta in questo capitolo: ${SECTION_FOCUS[s.key]}`);
+    lines.push('', s.key === 'pitch' ? `TAPPA APERTA: il pitch del progetto (completamento ${st.pct}%)` : `CAPITOLO APERTO: ${s.num} · ${s.titolo} (completamento ${st.pct}%)`, `Cosa conta in questo capitolo: ${SECTION_FOCUS[s.key]}`);
     lines.push(`PROSSIMI PASSI (${steps.length} in tutto): ${steps.length ? steps.slice(0, P.steps).map((x, i) => `${i + 1}) ${x.label}`).join('; ') : 'nessuno, il capitolo è completo'}`);
     // con un campo attivo il modello ha già scheda e testo del campo: basta un riassunto più corto del capitolo
     lines.push(`Contenuto attuale del capitolo: ${clip(JSON.stringify(compact(sectionData(doc, s.key)) ?? {}), field?.path ? P.sectionJson / 2 : P.sectionJson)}`);

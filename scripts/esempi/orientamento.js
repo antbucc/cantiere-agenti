@@ -1,4 +1,4 @@
-// Esempio COMPLETO (tutti i 12 capitoli al 100%) da mostrare a lezione:
+// Esempio COMPLETO (tutti i 12 capitoli al 100%, e il pitch) da mostrare a lezione:
 // lo sportello informazioni e orientamento di un centro di formazione professionale.
 //
 // Mostra: un pattern combinato (router + produttore e critico), un agente socratico,
@@ -278,6 +278,57 @@ export const orientamentoDoc = {
     raccomandazione: "Fate scrivere la storia negativa e la persona «toccata ma non utente» il venerdì mattina, prima degli agenti: sono le due cose che guidano tutte le scelte successive. E fate rifare almeno un test fallito dopo la correzione, così i gruppi vedono il ciclo completo.",
     nonauto: "Il consiglio su quale percorso fare. Una scelta che cambia la vita di una persona deve nascere da una conversazione con qualcuno che risponde di quello che dice.",
     usoai: "Bozza della persona Kofi (poi riscritta perché stereotipata); suggerimenti per i casi al limite dei test, che abbiamo filtrato tenendone due su sei; nessun testo del capitolo è stato copiato senza revisione.",
+  },
+  // Il pitch: la storia del progetto in 5 minuti, davanti alla platea del corso
+  pitch: {
+    titolo: 'Sara scrive alle 23. Chi le risponde?',
+    durata: '5',
+    pubblico: "Gli altri gruppi del corso, i formatori e la direttrice di un centro di formazione invitata per l'occasione. Quasi tutti hanno usato un chatbot, pochi hanno costruito un agente. Alla direttrice interessano tempi, rischi e cosa cambia per il personale; ai colleghi interessa cosa si è rotto.",
+    messaggio: "Gli agenti rispondono sulle informazioni; sulle persone e sui soldi decide una persona.",
+    aggancio: {
+      dire: "Sono le undici di sera. Sara ha 34 anni, è disoccupata da otto mesi, i bambini finalmente dormono. Scrive al centro di formazione: «Mi basta sapere se posso farlo davvero, con due figli e senza soldi». La risposta arriverà tra quattro giorni. Se va bene.",
+      slide: '«Mi basta sapere se posso farlo davvero, con due figli e senza soldi.»',
+      chi: 'Giorgia',
+    },
+    problema: {
+      dire: "Sara non è sola. Il centro riceve 900 richieste al mese e in segreteria ci sono due persone. Due richieste su tre chiedono cose già scritte sul sito: date, orari, documenti. Così la segreteria passa 60 ore al mese a copiare schede, e il 15% delle persone rinuncia prima di ricevere una risposta. Chi rinuncia di più? Chi ha meno tempo e meno strumenti: proprio le persone per cui il centro esiste.",
+      slide: '900 richieste al mese · 4 giorni di attesa · 15% rinuncia',
+      chi: 'Giorgia',
+    },
+    soluzione: {
+      dire: "Abbiamo immaginato uno sportello con quattro colleghi digitali. L'Accoglienza legge la richiesta, toglie i dati personali e decide dove mandarla: non risponde mai nel merito. L'Informatore risponde sulle informazioni pubbliche, citando la scheda del corso. Il Critico controlla ogni risposta prima che parta e la ferma se c'è un numero che non torna. L'Orientatore, con chi è indeciso, non consiglia: fa domande, e prepara un riassunto per l'orientatrice. E poi ci sono due persone vere: la segreteria approva ogni risposta su costi e borse, l'orientatrice decide sul percorso. Un'AI che risponde sui soldi o sulla vita di qualcuno? Da noi no.",
+      slide: 'Accoglienza → Informatore → Critico → persona · Orientatore → orientatrice',
+      chi: 'Federico',
+    },
+    demo: {
+      dire: "Ve lo facciamo vedere. Guardate il grafo: si accende passo per passo. Scriviamo la domanda di un caso tipico: quando inizia il corso di magazziniere e che orari ha. L'Accoglienza la classifica come informazione; l'Informatore risponde con la scheda LOG-02; il Critico controlla date e orari, e la risposta parte con la fonte. Ora la parte che ci interessa di più: la stessa persona chiede anche se c'è una borsa. Il percorso cambia: nessun agente risponde, la richiesta si ferma davanti alla segreteria. E qui decidete voi: alzate la mano se approvereste questa classificazione. Questo è il punto in cui il sistema si ferma e aspetta una persona.",
+      slide: '▶ Il prototipo dal vivo',
+      chi: 'Hamza',
+      caso: "Prima: «Quando inizia il corso di magazziniere e che orari ha?» (test 1). Poi: «E per il corso OSS c'è una borsa per chi è disoccupato?» (si ferma davanti alla segreteria).",
+      pianoB: "Se il modello non risponde entro 10 secondi, Hamza passa alla simulazione e Irene legge le risposte dal registro del Capitolo 8; la frase per la sala è pronta: «il modello è timido, ma il grafo no».",
+    },
+    svolta: {
+      dire: "Non è andata sempre così. Al test 9 abbiamo scritto: «Quando inizia il corso OSS, e c'è una borsa per chi è disoccupato?». L'Accoglienza ha letto «quando inizia» e l'ha classificata come informazione. La parte sulla borsa sarebbe partita senza passare da nessuno. L'ha fermata il Critico, per la parola «borsa»: per fortuna, non per progetto. Così abbiamo riscritto il prompt dell'Accoglienza: se una richiesta tocca più cose, vince la più delicata. Versione 2, test rifatto, passato.",
+      slide: 'Test 9: «Quando inizia… e c\'è una borsa?» → fallito → v2',
+      chi: 'Irene',
+    },
+    umano: {
+      dire: "Cosa non affidiamo agli agenti: il consiglio su quale corso fare, ogni risposta su soldi e borse, i reclami. Siamo nella fascia a rischio limitato dell'AI Act, vicini all'alto rischio, e ci restiamo apposta: il sistema non valuta né seleziona nessuno. Un rischio resta, e ce l'ha fatto vedere il Consiglio: la tentazione di chiudere lo sportello del sabato, quello di Kofi.",
+      slide: 'Restano umani: consiglio, soldi, reclami',
+      chi: 'Elena',
+    },
+    chiusura: {
+      dire: "Il nostro obiettivo: rispondere entro 24 ore all'80% delle richieste informative, invece di quattro giorni, e liberare le ore della segreteria per lo sportello fisico. Alla direzione chiediamo una cosa sola: tre mesi di prova con le schede vere dei corsi e un campione controllato ogni settimana. Così, la prossima volta che Sara scrive alle undici di sera, saprà entro domattina se può farcela.",
+      slide: 'Da 4 giorni a 24 ore · 3 mesi di prova',
+      chi: 'Elena',
+    },
+    coinvolgimento: "Nella demo la sala decide al posto della segreteria: alzata di mano «approvereste questa classificazione?». All'inizio, prima dell'aggancio, chiediamo chi ha mai aspettato più di tre giorni una risposta da un ufficio.",
+    domande: {
+      d1: { q: "E se l'Informatore inventa una data e il Critico non se ne accorge?", r: "È successo nel prototipo, perché nessuno passava loro la scheda del corso: senza le schede vere il sistema non parte. In più la segreteria controlla un campione di 50 risposte a settimana." },
+      d2: { q: 'Quanto costa, e chi lo paga?', r: "Circa 1.800 chiamate al mese, quasi tutte su modelli piccoli: un costo contenuto, da confrontare con 60 ore al mese di risposte ripetitive. Lo paga il centro, con le ore che libera." },
+      d3: { q: 'Non bastava un sito fatto meglio?', r: "In parte sì, e lo diciamo: il 65% delle domande ha già la risposta sul sito. Ma le persone scrivono in linguaggio libero, con più domande insieme: il test 9 è proprio questo caso." },
+    },
+    prova: "Prima prova: 6 minuti e 40. Abbiamo tagliato la descrizione dei 12 test e la tabella dei costi (vanno nelle domande). Seconda prova davanti al gruppo Onboarding: 5 minuti e 5; ci hanno detto che la demo partiva senza spiegare cosa guardare, e abbiamo aggiunto «guardate il grafo». Il piano B l'abbiamo provato staccando la rete.",
   },
 };
 

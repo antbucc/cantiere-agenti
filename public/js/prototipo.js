@@ -14,7 +14,7 @@
 // allineato al capitolo, uguale nel browser (download) e nel libro (export).
 // Modulo ES puro, condiviso tra browser e server.
 
-import { filled, PATTERNS, LIVELLI_UMANO, MODELLI, protoWorkflow } from './model.js';
+import { filled, items, PATTERNS, LIVELLI_UMANO, MODELLI, protoWorkflow } from './model.js';
 import { workflowsOf, graphOf, graphCheck, topoOrder, resolveAgent, nodeLabel, buildCatalog } from './grafo-core.js';
 
 export { PROTO_MODALITA, protoWorkflow } from './model.js';
@@ -515,7 +515,35 @@ export function protoData(group, { groups = [group], workflowId } = {}) {
     nodi: m.nodi.map(({ key, tipo, nome, agente, livello, nota, x, y }) => ({ key, tipo, nome, agente, livello, nota, x, y })),
     frecce: m.frecce,
     avvisi: m.avvisi,
+    scena: protoScena(doc),
+    casi: protoCasi(doc),
   };
+}
+
+const corto = (t, n = 320) => { const x = String(t || '').trim(); return x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x; };
+
+/** Lo scenario che l'app mostra prima del caso: chi, con quale frase, quale problema. */
+export function protoScena(doc) {
+  const sc = doc?.scenario || {};
+  const pers = items(doc?.personas);
+  const p = pers.find((x) => x.tipo === 'utente' && filled(x.frase)) || pers.find((x) => filled(x.frase));
+  const scena = { persona: corto(p?.nome, 80), frase: corto(p?.frase, 240), problema: corto(sc.problema), obiettivo: corto(sc.obiettivo, 240) };
+  return Object.values(scena).some(filled) ? scena : null;
+}
+
+/** I casi tra virgolette «…» di un testo; se non ce ne sono, il testo intero. */
+export function casiDaTesto(t) {
+  const q = [...String(t || '').matchAll(/«([^»]{3,})»/g)].map((m) => m[1].trim());
+  return q.length ? q : filled(t) ? [String(t).trim()] : [];
+}
+
+/** I casi pronti: quelli della demo del pitch, poi i test tipici e al limite del Capitolo 9. */
+export function protoCasi(doc) {
+  const demo = casiDaTesto(doc?.pitch?.demo?.caso).map((testo, i, all) => ({ etichetta: `🎤 Demo${all.length > 1 ? ` ${i + 1}` : ''}`, testo }));
+  const tests = items(doc?.tests).map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => filled(t.input) && (t.tipo === 'tipico' || t.tipo === 'limite'))
+    .slice(0, 4).map(({ t, n }) => ({ etichetta: `Test ${n} · ${t.tipo}`, testo: String(t.input).trim() }));
+  const visti = new Set();
+  return [...demo, ...tests].filter((c) => !visti.has(c.testo) && visti.add(c.testo)).slice(0, 6);
 }
 
 export const protoHtmlName = (group) => protoFileName(group).replace(/\.py$/, '.html');

@@ -20,6 +20,7 @@ import { authHeaders } from './api.js';
 import { h, toast } from './ui.js';
 import { SECTIONS, filled, completion } from './model.js';
 import { guideSteps, fieldGuide, offlineReply, isPressure } from './guida.js';
+import { GUIDE_SECTIONS, findSection } from './pitch-core.js';
 
 const K_CHATS = 'cantiere.socratico';
 const NOME = 'Maia';
@@ -63,6 +64,7 @@ const CONCEPT = {
   analisi: 'Come valutiamo la trasparenza di un output?',
   etica: "Come capiamo in quale fascia dell'AI Act siamo?",
   competenze: 'Cosa conta come prova di una competenza?',
+  pitch: 'Come si apre un pitch che coinvolge la sala?',
 };
 
 let panel, fab, fabBadge, guideBox, list, input, sendBtn, ctxLine, modelChip, quick, headOwl;
@@ -85,7 +87,7 @@ function save() {
 
 const currentSection = () => {
   const m = location.hash.match(/^#\/s\/([a-z]+)/);
-  return m && SECTIONS.some((s) => s.key === m[1]) ? m[1] : null;
+  return m && GUIDE_SECTIONS.some((s) => s.key === m[1]) ? m[1] : null;
 };
 const chatKey = () => `${store.state.activeId}:${currentSection() || 'percorso'}`;
 const chat = () => (chats[chatKey()] ||= []);
@@ -182,12 +184,17 @@ function renderGuide() {
 
   if (!current) {
     shownStep = null;
-    const nx = nextIncomplete(sec);
+    const isPitch = sec === 'pitch';
+    const nx = isPitch ? null : nextIncomplete(sec);
     blocks.push(h('div', { class: 'soc-step complete' },
-      h('p', { class: 'soc-step-label' }, '🎉 Capitolo completo!'),
+      h('p', { class: 'soc-step-label' }, isPitch ? '🎉 Pitch pronto: ora provatelo ad alta voce!' : '🎉 Capitolo completo!'),
       h('div', { class: 'soc-actions' },
-        nx ? h('a', { class: 'btn primary small-btn', href: `#/s/${nx.key}` }, `Avanti: ${nx.short} →`) : h('a', { class: 'btn primary small-btn', href: '#/verifica' }, 'Verifica finale →'),
-        link('Parere sul capitolo', () => send('Abbiamo completato il capitolo: cosa vi sembra il punto più debole?', 'libero', { noField: true })))));
+        nx ? h('a', { class: 'btn primary small-btn', href: `#/s/${nx.key}` }, `Avanti: ${nx.short} →`)
+          : isPitch ? h('a', { class: 'btn primary small-btn', href: '#/esporta' }, 'Esporta →')
+            : h('a', { class: 'btn primary small-btn', href: '#/s/pitch' }, 'Il pitch →'),
+        isPitch
+          ? link('Parere sul pitch', () => send('Abbiamo scritto tutto il pitch: in quale momento pensate che la platea si distrarrà?', 'libero', { noField: true }))
+          : link('Parere sul capitolo', () => send('Abbiamo completato il capitolo: cosa vi sembra il punto più debole?', 'libero', { noField: true })))));
     guideBox.replaceChildren(...blocks.filter(Boolean));
     return;
   }
@@ -352,10 +359,10 @@ function renderQuick() {
 
 function renderContext() {
   if (!ctxLine) return;
-  const sec = SECTIONS.find((s) => s.key === currentSection());
+  const sec = findSection(currentSection());
   const f = activeField();
   ctxLine.replaceChildren(...[
-    h('span', {}, sec ? `${sec.short} · ${sec.titolo}` : 'Guida socratica'),
+    h('span', {}, sec ? (sec.key === 'pitch' ? 'Il pitch del progetto' : `${sec.short} · ${sec.titolo}`) : 'Guida socratica'),
     f ? h('span', { class: 'soc-ctx-field', title: f.label }, ` · «${f.label}»`) : null].filter(Boolean));
 }
 

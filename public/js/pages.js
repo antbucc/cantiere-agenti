@@ -8,6 +8,8 @@ import {
 } from './model.js';
 import { workflowsOf, graphCheck, buildCatalog, usedIn } from './grafo-core.js';
 import { addReusedAgent } from './sections.js';
+import { pitchStatus } from './pitch-core.js';
+import { downloadSlides, downloadScript } from './pitch.js';
 
 const page = (title, lead, ...body) => h('article', { class: 'page' },
   h('header', { class: 'page-head' }, h('h1', {}, title), lead ? h('p', { class: 'lead' }, lead) : null),
@@ -104,7 +106,14 @@ export function verifica() {
         }) : h('div', { class: 'plan' }, h('h3', {}, 'Verifica del grafo (Capitolo 7)'), h('p', {}, 'Nessun workflow ancora.')),
       ];
     }),
-    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/esporta' }, 'Vai all\'export →')));
+    live(() => {
+      const st = pitchStatus(store.state.doc);
+      return h('div', { class: 'plan pitch-verify' + (st.pct === 100 ? ' ok' : '') },
+        h('h3', {}, `Il pitch · ${st.pct}%`),
+        h('p', { class: 'small muted' }, 'Non fa parte del libro e non conta nel completamento: è il racconto del progetto davanti alla platea.'),
+        st.warnings.length ? h('ul', { class: 'warn-list' }, st.warnings.map((w) => h('li', {}, w))) : h('p', { class: 'ok-text' }, '✓ Pronto'));
+    }),
+    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/esporta' }, 'Vai all\'export →'), h('a', { class: 'btn', href: '#/s/pitch' }, '★ Prepara il pitch →')));
 }
 
 // ---------------------------------------------------------------------------
@@ -346,6 +355,16 @@ export function esporta(rerender) {
       h('p', { class: 'small muted' }, `«${g.data.titolo || g.name}»: i 12 capitoli della Task Force ${g.name}.`),
       exportBlock(base, `parte-${fileSlug(g.name)}`, `AIM-PRO Lab - ${g.name}`, 'Testo'))
       : h('p', { class: 'empty' }, 'Scegliete prima una Task Force.'),
+    g ? h('div', { class: 'card' },
+      h('h2', {}, 'Il vostro pitch'),
+      h('p', { class: 'small muted' }, `Le slide e il copione per raccontare il progetto alla platea (${pitchStatus(g.data).pct}% pronto). Non entrano nel libro.`),
+      h('div', { class: 'export-grid' }, h('div', { class: 'export-row' },
+        h('div', { class: 'fmt' }, h('b', {}, 'Slide e copione'), h('small', {}, 'slide in un file .html (doppio clic; N per le note, T per il cronometro) e copione in Markdown')),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary', type: 'button', onclick: downloadSlides }, '⬇ Slide (.html)'),
+          h('button', { class: 'btn', type: 'button', onclick: downloadScript }, '⬇ Copione (.md)'),
+          h('a', { class: 'btn ghost', href: '#/s/pitch' }, 'Apri il pitch →')))))
+      : null,
     h('div', { class: 'card teacher' },
       h('h2', {}, 'Libro intero'),
       h('p', { class: 'small muted' }, 'Una parte per Task Force, in ordine di settore, ognuna con i suoi 12 capitoli; in appendice il registro degli agenti e le lezioni apprese.'),
