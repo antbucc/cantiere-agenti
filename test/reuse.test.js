@@ -52,6 +52,6 @@ test("l'esempio Orientamento è completo al 100%, copia lo Smistatore e usa il R
   const acc = items(ori.data.agents).find((a) => a.nome === 'Accoglienza');
   assert.deepEqual([acc.origine.groupId, acc.origine.agentId], ['esempio-onboarding', 'a_smist']);
   assert.deepEqual(reusers(EXAMPLES, 'a_smist'), ['Esempio · Orientamento']);
-  assert.deepEqual(usedIn(EXAMPLES, 'esempio-onboarding', 'a_reg').map((x) => x.group.id), ['esempio-onboarding', 'esempio-orientamento']);
+  assert.deepEqual(usedIn(EXAMPLES, 'esempio-onboarding', 'a_reg').map((x) => x.group.id), ['esempio-onboarding', 'esempio-orientamento', 'esempio-segnalazioni']);
 });
 

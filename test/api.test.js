@@ -103,3 +103,17 @@ test('dati del corso: solo il docente scarica tutto e ricarica, con gli stessi i
   now = await (await call('GET', `/groups/${g.id}`)).json();
   assert.equal(now.data.note.length, 3_000_000);
 });
+
+test('il docente aggiunge le Task Force d\'esempio che mancano, senza toccare quelle presenti', async () => {
+  assert.equal((await call('POST', '/esempi', {})).status, 403);
+  const T = { ...S, 'X-Codice-Docente': 'docente' };
+  const r1 = await (await call('POST', '/esempi', {}, T)).json();
+  assert.deepEqual(r1.aggiunte, ['Esempio · Onboarding', 'Esempio · Orientamento', 'Esempio · Segnalazioni']);
+  // una modifica del docente resta: la seconda volta non si rigenera nulla
+  await call('PATCH', '/groups/esempio-segnalazioni', { data: { titolo: 'Modificato in aula' } });
+  const r2 = await (await call('POST', '/esempi', {}, T)).json();
+  assert.deepEqual(r2.aggiunte, []);
+  assert.equal(r2.presenti.length, 3);
+  const g = await (await call('GET', '/groups/esempio-segnalazioni')).json();
+  assert.equal(g.data.titolo, 'Modificato in aula');
+});

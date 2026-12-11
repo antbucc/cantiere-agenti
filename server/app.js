@@ -13,6 +13,7 @@ import { protoPython, protoHtml } from '../public/js/prototipo.js';
 import { prototipoEnabled, richiestaPrototipo, chiamaModello } from './prototipo.js';
 import fs from 'node:fs';
 import { makeBackup, restoreBackup } from './backup.js';
+import { EXAMPLES } from '../scripts/seed.js';
 import { pdfAvailable, compilePdf } from './pdf.js';
 import { aiEnabled, draft } from './ai.js';
 import { socraticoEnabled, socraticoModel, streamSocratico } from './socratico.js';
@@ -226,6 +227,22 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
     for (const id of r.gruppi) broadcast('group', { group: store.getGroup(id), origin: null });
     for (const b of store.listBoard()) if (r.gruppi.includes(b.group_id)) broadcast('board', b);
     res.json({ ...r, copia });
+  });
+
+  // ---- Task Force d'esempio (solo docente): aggiunge quelle che mancano, senza toccare le altre.
+  // Un esempio già presente (stesso id o stesso nome) resta com'è, anche se il docente l'ha modificato.
+  api.post('/esempi', requireTeacher, (req, res) => {
+    const aggiunte = [];
+    const presenti = [];
+    for (const ex of EXAMPLES) {
+      if (store.getGroup(ex.id) || store.getGroupByName(ex.name)) { presenti.push(ex.name); continue; }
+      const g = store.createGroup({ name: ex.name, data: structuredClone(ex.data), id: ex.id });
+      const b = store.setBoard(g.id, ex.board);
+      broadcast('group', { group: g, origin: null });
+      if (b) broadcast('board', b);
+      aggiunte.push(ex.name);
+    }
+    res.json({ aggiunte, presenti });
   });
 
   // ---- Prototipo (Capitolo 8): un agente risponde nell'app «▶ Prova il prototipo»

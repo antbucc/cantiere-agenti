@@ -461,17 +461,21 @@ finché il campo è vuoto il capitolo non arriva al 100%. Il gruppo d'origine ve
 
 ## Gli esempi da mostrare in aula
 
-`npm run seed` crea (o rigenera) due Task Force di esempio e non tocca le altre:
+`npm run seed` crea (o rigenera) tre Task Force di esempio e non tocca le altre:
 
 | Esempio | Stato | Cosa mostra |
 | --- | --- | --- |
 | **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: 12 capitoli al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
+| **Esempio · Segnalazioni**, «Il quartiere che segnala» (Amministrazione e servizi) | **Completo dalla A alla Z**: 12 capitoli e pitch al 100% | **Il più chiaro da mostrare**: le segnalazioni dei cittadini al Comune (buche, lampioni, rifiuti, verde), un caso che tutti conoscono. **Cinque agenti** con un solo ruolo ciascuno: Smistatore (router), Completatore **socratico** (chiede il luogo invece di indovinarlo), Cercaduplicati, Redattore (produttore) e Revisore (critico, **copiato e adattato** dal Critico dell'Orientamento). **Workflow «Segnalazioni dei cittadini»**: router all'ingresso (pericolo / manca il luogo / completa), produttore e critico con **freccia di ritorno**, due persone nel ciclo (il reperibile *decide* sui pericoli, l'operatore URP *approva* ogni risposta). **Workflow «Report del lunedì»**: pipeline con un agente preso **dal catalogo** dell'Onboarding. Ogni prompt ha le sue versioni, legate al test che le ha fatte nascere; 12 test (8 passati, 3 parziali, 1 fallito: il ramo sopra la fermata classificato «non urgente»); registro vero del prototipo eseguito in simulazione; pitch di 5 minuti costruito attorno a quel fallimento |
 | **Esempio · Onboarding**, «Il primo mese senza panico» (Amministrazione e servizi) | **A metà**: 3 test, checklist etica parziale | Come appaiono avvisi, lacune e la Verifica finale di un lavoro in corso |
 
-Suggerimento per la lezione: mostrate prima l'Orientamento dalla **Verifica finale** e dall'export **PDF** («ecco dove arriverete»),
-poi l'Onboarding per far vedere cosa segnala l'app quando manca qualcosa.
+Suggerimento per la lezione: mostrate prima **le Segnalazioni** dalla **Verifica finale** e dall'export **PDF** («ecco dove
+arriverete»). Poi aprite il Capitolo 7, dove il grafo mostra tutti i pattern in un colpo solo, e provate il prototipo nel Capitolo 8 con i casi pronti.
+Infine il pitch, con le slide e la demo dentro. L'Onboarding serve per far vedere cosa segnala l'app quando manca qualcosa.
 
-Su Railway, con `SEED_ESEMPIO=1` gli esempi vengono creati al primo avvio, solo se il database è vuoto.
+Su Railway, con `SEED_ESEMPIO=1` gli esempi vengono creati al primo avvio, solo se il database è vuoto. **Su un'istanza già
+in uso** il docente li aggiunge da **Esporta → Dati del corso → ＋ Aggiungi le Task Force d'esempio**. Vengono aggiunti solo quelli
+che mancano (stesso id o stesso nome), quelli presenti restano come sono e le altre Task Force non vengono toccate.
 
 ## Struttura
 

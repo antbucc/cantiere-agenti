@@ -3,6 +3,7 @@
 //
 //   Esempio · Onboarding    a metà (3 test, checklist parziale): mostra avvisi e lacune
 //   Esempio · Orientamento  completo al 100%: il modello di una parte finita del libro
+//   Esempio · Segnalazioni  completo dalla A alla Z (anche il pitch): il più chiaro da mostrare
 
 import 'dotenv/config';
 import { openDb, defaultDbFile } from '../server/db.js';
@@ -11,6 +12,7 @@ import { layout } from '../public/js/grafo-core.js';
 /** Dispone automaticamente i nodi di ogni workflow d'esempio. */
 export const layoutAll = (wfs) => Object.fromEntries(Object.entries(wfs).map(([id, wf]) => [id, Object.values(wf.nodes).every((n) => n.x !== undefined) ? wf : layout(wf)]));
 import { orientamentoDoc, orientamentoBoard } from './esempi/orientamento.js';
+import { segnalazioniDoc, segnalazioniBoard } from './esempi/segnalazioni.js';
 
 const DB_FILE = defaultDbFile();
 const at = (d) => new Date(d).toISOString();
@@ -129,6 +131,7 @@ export const EXAMPLES = [
   { id: 'esempio-onboarding', name: 'Esempio · Onboarding', data: exampleDoc,
     board: { punti: { tappe: 40, quiz: 12, revisione: 8, consiglio: 5 }, badges: ['Guardiano'] } },
   { id: 'esempio-orientamento', name: 'Esempio · Orientamento', data: orientamentoDoc, board: orientamentoBoard },
+  { id: 'esempio-segnalazioni', name: 'Esempio · Segnalazioni', data: segnalazioniDoc, board: segnalazioniBoard },
 ];
 
 /**

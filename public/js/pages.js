@@ -324,6 +324,19 @@ async function caricaDati(file, rerender) {
   }
 }
 
+async function aggiungiEsempi(btn) {
+  btn.disabled = true;
+  try {
+    const r = await request('POST', 'api/esempi', {});
+    await store.loadAll();
+    toast(r.aggiunte.length ? `Aggiunte: ${r.aggiunte.join(', ')}.` : 'Gli esempi ci sono già tutti: nessuna modifica.');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function datiCorso(rerender) {
   const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true,
     onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) caricaDati(f, rerender); } });
@@ -333,6 +346,7 @@ function datiCorso(rerender) {
     h('div', { class: 'row' },
       h('button', { class: 'btn primary', type: 'button', onclick: (e) => download('api/backup', `aim-pro-lab-${oggi()}.json`, e.currentTarget) }, '⬇ Scarica tutti i dati'),
       h('button', { class: 'btn', type: 'button', onclick: () => input.click() }, '⬆ Carica dati da un file…'),
+      h('button', { class: 'btn ghost', type: 'button', title: 'Onboarding (a metà), Orientamento e Segnalazioni (completi): aggiunge solo quelli che mancano', onclick: (e) => aggiungiEsempi(e.currentTarget) }, '＋ Aggiungi le Task Force d\'esempio'),
       input),
     h('p', { class: 'small muted' }, `Ora: ${store.state.groups.size} Task Force. Il file contiene il lavoro e i nomi dei gruppi: conservatelo con cura e non pubblicatelo.`));
 }

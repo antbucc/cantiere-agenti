@@ -116,7 +116,7 @@ export function grafoEditor(wfId) {
     const { nodes } = graphOf(wf());
     const W = Math.max(900, ...nodes.map((n) => (n.x ?? 0) + NODE_W + 60));
     const avail = svgWrap.clientWidth - 28; // margine per la barra di scorrimento
-    if (avail > 100) ui.zoom = Math.max(0.45, Math.min(1, avail / W));
+    if (avail > 100) ui.zoom = Math.max(0.35, Math.min(1, avail / W));
     drawSvg();
   }
 
@@ -370,7 +370,7 @@ export function grafoEditor(wfId) {
       h('button', { type: 'button', class: 'btn small-btn', onclick: autoLayout, title: 'Mette i nodi in colonne, da sinistra a destra' }, '⇄ Disponi automaticamente'),
       h('span', { class: 'grow' }),
       h('button', { type: 'button', class: 'btn ghost small-btn', title: 'Mostra tutto il grafo nella tela', onclick: fit }, '⤢ Adatta'),
-      h('button', { type: 'button', class: 'icon', title: 'Riduci', 'aria-label': 'Riduci', onclick: () => { ui.zoom = Math.max(0.5, ui.zoom - 0.15); drawSvg(); } }, '−'),
+      h('button', { type: 'button', class: 'icon', title: 'Riduci', 'aria-label': 'Riduci', onclick: () => { ui.zoom = Math.max(0.35, ui.zoom - 0.15); drawSvg(); } }, '−'),
       h('button', { type: 'button', class: 'icon', title: 'Ingrandisci', 'aria-label': 'Ingrandisci', onclick: () => { ui.zoom = Math.min(1.6, ui.zoom + 0.15); drawSvg(); } }, '+')),
     h('div', { class: 'grafo-main' }, palette, svgWrap, inspector),
     h('div', { class: 'grafo-under' }, h('div', {}, checkBox, readBox), linksBox));
