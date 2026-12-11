@@ -92,19 +92,17 @@ test('un "no" della persona nel ciclo ferma il processo se non c\'è un ritorno'
   assert.match(r.registro, /\*\*Esito:\*\* NON approvato: manca la cifra/);
 });
 
-test('nel libro il capitolo 8 ha registro e codice completo, in Markdown e in LaTeX', () => {
+test('nel capitolo il prototipo è raccontato con il registro; il codice resta nei file a parte', () => {
   const md = groupToMarkdown(ori, { groups });
-  assert.match(md, /^## Capitolo 8 · Prototipo$/m);
-  assert.match(md, /Il prototipo esegue il workflow \*\*«Sportello informazioni e orientamento»\*\*/);
-  assert.match(md, /```markdown\n# Registro di esecuzione · /);
-  assert.match(md, /```python\n#!\/usr\/bin\/env python3/);
+  const prova = md.slice(md.indexOf('## 4. Il prototipo alla prova'), md.indexOf('## 5. '));
+  assert.match(prova, /esegue davvero il workflow \*\*Sportello informazioni e orientamento\*\*/);
+  assert.match(prova, /prototipo-esempio-orientamento\.py/);
+  assert.match(prova, /```markdown\n# Registro di esecuzione · /);
+  assert.doesNotMatch(md, /#!\/usr\/bin\/env python3/);
   const t = groupToLatex(ori, { slug: 'ori', allGroups: groups });
-  assert.match(t, /\\chapter\{Prototipo\}\\label\{cap:ori:prototipo\}/);
-  assert.match(t, /\\section\{Il codice\}\n\\begin\{Verbatim\}\[[^\]]*numbers=left[^\]]*\]\n#!\/usr\/bin\/env python3/);
-  assert.match(t, /\\texttt\{prototipo-esempio-orientamento.py\}/);
-  // nel Verbatim niente caratteri che pdfLaTeX non conosce (diventerebbero «?»)
-  const code = t.slice(t.indexOf('\\section{Il codice}'));
-  assert.doesNotMatch(code.slice(0, code.indexOf('\\end{Verbatim}')), /[─│■▶↺]/);
+  assert.match(t, /\\section\{Il prototipo alla prova\}\\label\{sec:ori:prova\}/);
+  assert.match(t, /\\texttt\{prototipo-esempio-orientamento\.py\}/);
+  assert.doesNotMatch(t, /#!\/usr\/bin\/env python3/);
 });
 
 test('nome del file del prototipo', () => {

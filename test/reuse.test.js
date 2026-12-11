@@ -31,8 +31,7 @@ test("l'export mostra origine, adattamento e 'riusato da' nel registro", () => {
   const copy = { ...reuseAgent({ id: 'a_risp', ...exampleDoc.agents.a_risp }, source), ord: 1, adattamento: 'Wiki → protocolli di reparto' };
   const g2 = { id: 'g2', name: 'Le Sentinelle', data: { settore: 'Cura e salute', agents: { x: copy } } };
   const md = groupToMarkdown(g2);
-  assert.match(md, /\| Origine \| riusato da Risponditore su procedure di «Esempio · Onboarding» \|/);
-  assert.match(md, /\| Cosa abbiamo adattato \| Wiki → protocolli di reparto \|/);
+  assert.match(md, /è stato copiato da Risponditore su procedure della Task Force «Esempio · Onboarding» e adattato\. Cosa è cambiato: Wiki → protocolli di reparto/);
   const book = bookToMarkdown([source, g2]);
   assert.match(book, /\| Risponditore su procedure \| .* \| Esempio · Onboarding \| Medio \| sì \| .* \| — \| Le Sentinelle \|$/m);
 });

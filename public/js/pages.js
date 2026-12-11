@@ -265,7 +265,7 @@ function exportBlock(base, fileBase, overleafName, what) {
       h('div', { class: 'fmt' }, h('b', {}, 'PDF'), h('small', {}, pdf ? 'impaginato, pronto da leggere o stampare' : 'non disponibile su questo server')),
       pdf ? h('div', { class: 'row' }, btn('primary', '⬇ Scarica il PDF', (b) => download(`${base}.pdf`, `${fileBase}.pdf`, b))) : h('span', { class: 'small muted' }, 'Compilatelo su Overleaf con il progetto qui sotto.')),
     h('div', { class: 'export-row' },
-      h('div', { class: 'fmt' }, h('b', {}, 'LaTeX per Overleaf'), h('small', {}, 'progetto con main.tex, preambolo e una cartella parti/; si compila con pdfLaTeX')),
+      h('div', { class: 'fmt' }, h('b', {}, 'LaTeX per Overleaf'), h('small', {}, 'progetto con main.tex, preambolo, la cartella capitoli/ e i loghi; si compila con pdfLaTeX')),
       h('div', { class: 'row' },
         btn('primary', '⬇ Progetto Overleaf (.zip)', (b) => download(`${base}.zip`, `${fileBase}.zip`, b), 'Su Overleaf: New Project → Upload Project'),
         btn('', '↗ Apri in Overleaf', (b) => openInOverleaf(`${base}.tex`, overleafName, b), 'Crea un nuovo progetto su overleaf.com con questo contenuto'),
@@ -366,7 +366,7 @@ export function esporta(rerender) {
   return page('Esporta', 'Il vostro lavoro in PDF, in LaTeX per Overleaf o in Markdown.',
     g ? h('div', { class: 'card' },
       h('h2', {}, 'La vostra parte del libro'),
-      h('p', { class: 'small muted' }, `«${g.data.titolo || g.name}»: i 12 capitoli della Task Force ${g.name}.`),
+      h('p', { class: 'small muted' }, `«${g.data.titolo || g.name}»: il capitolo della Task Force ${g.name}, in sei sezioni, con copertina AIM-PRO e i prompt in fondo.`),
       exportBlock(base, `parte-${fileSlug(g.name)}`, `AIM-PRO Lab - ${g.name}`, 'Testo'))
       : h('p', { class: 'empty' }, 'Scegliete prima una Task Force.'),
     g ? h('div', { class: 'card' },
@@ -381,7 +381,7 @@ export function esporta(rerender) {
       : null,
     h('div', { class: 'card teacher' },
       h('h2', {}, 'Libro intero'),
-      h('p', { class: 'small muted' }, 'Una parte per Task Force, in ordine di settore, ognuna con i suoi 12 capitoli; in appendice il registro degli agenti e le lezioni apprese.'),
+      h('p', { class: 'small muted' }, 'Il libro del corso, nello stile AIM-PRO: una parte per settore, un capitolo per Task Force; in appendice il registro degli agenti e i prompt completi.'),
       docente
         ? exportBlock('api/export/book', 'libro-agenti-al-lavoro', 'Agenti al Lavoro - libro', 'Libro')
         : h('button', { class: 'btn', onclick: async () => { if (await unlockTeacher()) rerender(); } }, '🔒 Sblocca con codice docente')),

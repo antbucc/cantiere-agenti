@@ -284,7 +284,7 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
     if (fmt === 'zip') {
       res.type('application/zip');
       disposition('zip');
-      // anche i prototipi, come file .py da eseguire (il codice è già nel libro, capitolo 8)
+      // anche i prototipi, come file .py da eseguire (nel libro c'è il racconto della prova, non il codice)
       const all = store.listGroups();
       const proto = {};
       for (const g of groups) {

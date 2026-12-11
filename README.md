@@ -210,38 +210,48 @@ Anche l'export Markdown del libro intero è un buon backup leggibile: scaricatel
 
 ## Esportare: PDF, LaTeX per Overleaf, Markdown
 
-Il libro mette in testa **agenti e workflow**:
+Il libro è impaginato nello stile di **AIM-PRO** (font Inter, blu e ardesia, il logo viola e menta). In copertina ci sono il
+titolo, il **Corso di Perfezionamento in Prompting e Tecnologie AI**, il logo AIM-PRO e quello dell'Università del Salento
+(`server/assets/unisalento.png`). Poi una pagina su come leggerlo, l'elenco dei progetti per settore e l'indice.
 
 | Parte | Contenuto |
 | --- | --- |
-| **I · Catalogo degli agenti** | Una scheda per ogni agente di ogni Task Force: ruolo, precondizioni, effetti, regole, modello, prompt corrente e storia delle versioni; in quali workflow è usato (anche da altre Task Force) |
-| **II · I workflow** | Un capitolo per workflow: diagramma (TikZ nel PDF, Mermaid nel Markdown), come funziona passo per passo con i rimandi alle schede, verifica del grafo, risposte alle domande del progettista |
-| **III, IV, … · Le Task Force** | Una parte per Task Force, in ordine di settore, con gli stessi 12 capitoli del percorso (il Capitolo 8 contiene il codice del prototipo); i capitoli 5–7 rimandano alle Parti I e II invece di ripeterli |
-| **Appendici** | A · Registro di tutti gli agenti (con i workflow in cui compaiono) · B · Lezioni apprese |
+| **Una parte per settore** | Un **capitolo per Task Force**. Il capitolo si apre con il titolo, la Task Force e i membri, il progetto *in due frasi* e *in numeri*. Poi vengono sei sezioni corpose, in forma di racconto |
+| **Appendici** | A · Registro di tutti gli agenti (dove lavorano, da dove vengono, chi li ha ripresi) · B · I prompt completi, con le versioni precedenti e il motivo di ogni cambiamento |
 
-L'export della **singola Task Force** è invece autonomo: i capitoli 5–7 contengono le schede, i prompt e i diagrammi.
+Le sei sezioni di ogni capitolo:
+
+1. **Il problema e le persone**: lo scenario, che cosa non funziona oggi, chi è coinvolto, l'obiettivo, i confini (dati, etica, sostenibilità), le schede delle personas e le storie d'uso in tabella.
+2. **L'esperienza che volevamo**: il mockup prima, durante e dopo, in tre riquadri, e le domande di progetto.
+3. **La squadra di agenti e il workflow**: la tabella degli agenti, le regole e i passaggi di mano, come sono cambiati i prompt. Poi il diagramma del workflow (TikZ nel PDF, Mermaid nel Markdown), passo per passo, con le scelte di progetto.
+4. **Il prototipo alla prova**: cosa ha funzionato e cosa no, il registro di un'esecuzione, le barre dei test e la tabella dei casi.
+5. **Valutazione critica, etica e sostenibilità**: le domande etiche, prima e dopo, e il bilancio di sobrietà.
+6. **Cosa abbiamo imparato**: le competenze e le tre lezioni.
+
+Il testo di raccordo è generato dai dati (`server/narrativa.js`), senza LLM; i contenuti sono quelli scritti dal gruppo.
+PDF, LaTeX e Markdown raccontano la stessa cosa. L'export della **singola Task Force** è un capitolo autonomo, con
+la sua copertina e i prompt in fondo. Il codice Python del prototipo non entra nel libro: è nello zip, in `prototipi/`.
 
 Dalla pagina **Esporta**, per la vostra parte e (con il codice docente) per il libro intero:
 
 | Formato | Cosa contiene |
 | --- | --- |
 | **PDF** | Compilato sul server con la TeX Live installata (latexmk + pdfLaTeX). Il libro dell'esempio richiede circa 2 secondi; il risultato resta in memoria finché il contenuto non cambia |
-| **Progetto Overleaf (.zip)** | `main.tex`, `preambolo.tex`, `parti/NN-task-force.tex` (una per gruppo), `appendici.tex`. Su Overleaf: *New Project → Upload Project* e caricate lo zip. Compilatore: pdfLaTeX, quello predefinito |
-| **Apri in Overleaf** | Crea direttamente un progetto su overleaf.com, in un unico file `.tex`. Il contenuto lascia il computer solo con questo clic |
+| **Progetto Overleaf (.zip)** | `main.tex`, `preambolo.tex`, `capitoli/NN-task-force.tex` (uno per gruppo), `appendici.tex`, `img/unisalento.png`. Su Overleaf: *New Project → Upload Project* e caricate lo zip. Compilatore: pdfLaTeX, quello predefinito |
+| **Apri in Overleaf** | Crea direttamente un progetto su overleaf.com, in un unico file `.tex` (senza il logo dell'università, che è un'immagine: al suo posto c'è il nome). Il contenuto lascia il computer solo con questo clic |
 | **.tex (file unico)** | Lo stesso progetto in un solo file, da incollare in un progetto esistente |
 | **Markdown** | Per wiki, pandoc, documenti condivisi |
 
 Note sul LaTeX:
 
-- **Etichette per i rimandi:** `part:catalogo`, `part:workflow`, `part:<task-force>`, `cap:<task-force>:<capitolo>`,
-  `agente:<task-force>:<id>`, `wf:<task-force>:<id>`, `persona:<task-force>:<id>`, `app:registro`, `app:lezioni`.
-  Le schede rimandano ai workflow in cui compaiono, i workflow rimandano alle schede, il registro alle schede.
+- **Etichette per i rimandi:** `cap:<task-force>`, `sec:<task-force>:<sezione>`, `wf:<task-force>:<id>`,
+  `app:registro`, `app:prompt`, `app:prompt:<task-force>`. Ogni capitolo rimanda all'appendice con i suoi prompt.
 - **Diagrammi:** TikZ, con le posizioni prese dal compositore; i nodi tratteggiati sono agenti presi dal catalogo di
   un'altra Task Force, le frecce tratteggiate sono frecce di ritorno.
 - **Testo libero:** viene convertito in LaTeX sicuro (`% & _ # { } \`, virgolette, frecce…). Le emoji vengono tolte,
   perché pdfLaTeX si fermerebbe davanti a caratteri che non conosce.
 - **Prompt:** sono in blocchi `Verbatim` che vanno a capo da soli (pacchetto `fvextra`).
-- **Pacchetti usati:** tutti standard e presenti su Overleaf (`xltabular`, `fvextra`, `tcolorbox`, `tikz`, `titlesec`, `enumitem`, `hyperref`).
+- **Pacchetti usati:** tutti standard e presenti su Overleaf (`xltabular`, `fvextra`, `tcolorbox`, `tikz` con `svg.path`, `titlesec`, `fancyhdr`, `enumitem`, `hyperref`, `inter`).
   Si compila anche con XeLaTeX e LuaLaTeX.
 
 Senza TeX Live sul server il pulsante PDF non compare: si usa il progetto Overleaf.
@@ -491,8 +501,8 @@ finché il campo è vuoto il capitolo non arriva al 100%. Il gruppo d'origine ve
 
 | Esempio | Stato | Cosa mostra |
 | --- | --- | --- |
-| **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: 12 capitoli al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
-| **Esempio · Segnalazioni**, «Il quartiere che segnala» (Amministrazione e servizi) | **Completo dalla A alla Z**: 12 capitoli e pitch al 100% | **Il più chiaro da mostrare**: le segnalazioni dei cittadini al Comune (buche, lampioni, rifiuti, verde), un caso che tutti conoscono. **Cinque agenti** con un solo ruolo ciascuno: Smistatore (router), Completatore **socratico** (chiede il luogo invece di indovinarlo), Cercaduplicati, Redattore (produttore) e Revisore (critico, **copiato e adattato** dal Critico dell'Orientamento). **Workflow «Segnalazioni dei cittadini»**: router all'ingresso (pericolo / manca il luogo / completa), produttore e critico con **freccia di ritorno**, due persone nel ciclo (il reperibile *decide* sui pericoli, l'operatore URP *approva* ogni risposta). **Workflow «Report del lunedì»**: pipeline con un agente preso **dal catalogo** dell'Onboarding. Ogni prompt ha le sue versioni, legate al test che le ha fatte nascere; 12 test (8 passati, 3 parziali, 1 fallito: il ramo sopra la fermata classificato «non urgente»); registro vero del prototipo eseguito in simulazione; pitch di 5 minuti costruito attorno a quel fallimento |
+| **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: tutte le tappe al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
+| **Esempio · Segnalazioni**, «Il quartiere che segnala» (Amministrazione e servizi) | **Completo dalla A alla Z**: tutte le tappe e il pitch al 100% | **Il più chiaro da mostrare**: le segnalazioni dei cittadini al Comune (buche, lampioni, rifiuti, verde), un caso che tutti conoscono. **Cinque agenti** con un solo ruolo ciascuno: Smistatore (router), Completatore **socratico** (chiede il luogo invece di indovinarlo), Cercaduplicati, Redattore (produttore) e Revisore (critico, **copiato e adattato** dal Critico dell'Orientamento). **Workflow «Segnalazioni dei cittadini»**: router all'ingresso (pericolo / manca il luogo / completa), produttore e critico con **freccia di ritorno**, due persone nel ciclo (il reperibile *decide* sui pericoli, l'operatore URP *approva* ogni risposta). **Workflow «Report del lunedì»**: pipeline con un agente preso **dal catalogo** dell'Onboarding. Ogni prompt ha le sue versioni, legate al test che le ha fatte nascere; 12 test (8 passati, 3 parziali, 1 fallito: il ramo sopra la fermata classificato «non urgente»); registro vero del prototipo eseguito in simulazione; pitch di 5 minuti costruito attorno a quel fallimento |
 | **Esempio · Onboarding**, «Il primo mese senza panico» (Amministrazione e servizi) | **A metà**: 3 test, checklist etica parziale | Come appaiono avvisi, lacune e la Verifica finale di un lavoro in corso |
 
 Suggerimento per la lezione: mostrate prima **le Segnalazioni** dalla **Verifica finale** e dall'export **PDF** («ecco dove

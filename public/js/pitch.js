@@ -162,7 +162,7 @@ export function pitchPage() {
         return h('div', { class: 'sec-progress' }, h('span', { class: 'mono' }, `${st.pct}%`), progressBar(st.pct));
       })),
     h('aside', { class: 'todo' }, h('h2', {}, 'Cosa fare'), h('ol', {}, [
-      'Il pitch racconta <b>la storia dietro il progetto</b>, non i 12 capitoli: una persona con un problema, la vostra idea, il prototipo che lavora, il punto in cui si è rotto e cosa avete cambiato.',
+      'Il pitch racconta <b>la storia dietro il progetto</b>, non tutto il libro: una persona con un problema, la vostra idea, il prototipo che lavora, il punto in cui si è rotto e cosa avete cambiato.',
       'Seguite l\'<b>arco in sette momenti</b>. Per ognuno trovate una domanda guida, tre consigli e gli spunti già scritti nei vostri capitoli: sceglietene uno e ditelo con parole vostre.',
       'Scrivete <b>cosa dite</b> come lo direste ad alta voce. La durata si stima da sola: se la barra diventa rossa, tagliate.',
       'Preparate la <b>demo con il piano B</b>, il <b>momento della platea</b> e tre <b>domande difficili</b>. Poi fate la prova generale davanti a un altro gruppo, con il cronometro.',

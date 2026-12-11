@@ -36,7 +36,7 @@ for (const id of COMPLETI) {
 
   test(`${g.name}: si esporta nel libro`, () => {
     assert.match(groupToMarkdown(g, { groups }), new RegExp(g.data.titolo));
-    assert.ok(groupToLatex(g, { groups }).length > 1000);
+    assert.ok(groupToLatex(g, { allGroups: groups }).length > 1000);
   });
 }
 

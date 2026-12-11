@@ -1,25 +1,20 @@
-// Export in LaTeX: un progetto pronto per Overleaf (o per latexmk in locale).
+// Export in LaTeX: un progetto pronto per Overleaf (o per latexmk in locale), nello stile di AIM-PRO.
 //
-// Struttura del libro: una \part per Task Force (in ordine di settore), ognuna con
-// i 12 \chapter del percorso (numerati da 1 in ogni parte); in appendice il
-// registro degli agenti e le lezioni apprese. Ogni parte, capitolo e agente ha
-// una \label, così nel progetto Overleaf si possono usare \ref e \hyperref.
+// Il libro: copertina (AIM-PRO, il corso, l'Università del Salento), una \part per settore,
+// un \chapter per Task Force. Ogni capitolo racconta il progetto in sei sezioni (narrativa.js):
+// testo di raccordo, tabelle, schede delle persone, storyboard del mockup, diagramma del
+// workflow, grafico dei test, riquadri. In appendice il registro degli agenti e i prompt completi.
 //
 // Il testo degli studenti è libero (emoji, simboli…): lo convertiamo in LaTeX
 // sicuro per pdfLaTeX, il compilatore predefinito di Overleaf, che si fermerebbe
 // davanti a un carattere Unicode che non conosce.
 
-import {
-  SECTIONS, FIELDS, PERSONA_TIPI, MODELLI, PATTERNS, LIVELLI_UMANO, TEST_TIPI, ESITI,
-  OUTPUTS, CRITERI, FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP,
-  items, filled, reusers, PROTO_MODALITA,
-} from '../public/js/model.js';
-import { protoPython } from '../public/js/prototipo.js';
-import { bookOrder, roman } from './export.js';
-import {
-  workflowsOf, graphOf, graphCheck, buildCatalog, readingOrder, resolveAgent, nodeLabel, nodeSub,
-  isExternal, usedIn, NODE_W, NODE_H,
-} from '../public/js/grafo-core.js';
+import fs from 'node:fs';
+import { items, filled, reusers } from '../public/js/model.js';
+import { bookOrder } from './export.js';
+import { workflowsOf, graphOf, buildCatalog, nodeLabel, nodeSub, isExternal, usedIn, NODE_W } from '../public/js/grafo-core.js';
+import { AIMPRO_LOGO } from '../public/js/aimpro-logo.js';
+import { capitolo, SEZIONI, CORSO, UNIVERSITA, PROGETTO } from './narrativa.js';
 
 // ---------------------------------------------------------------------------
 // Testo → LaTeX
@@ -83,83 +78,8 @@ export const labelSlug = (s) => String(s || 'x').normalize('NFD').replace(/[\u03
   .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'x';
 
 // ---------------------------------------------------------------------------
-// Blocchi ricorrenti
+// Il diagramma di un workflow
 // ---------------------------------------------------------------------------
-
-/** Tabella lunga (si spezza tra le pagine) con colonne a larghezza data. */
-function longTable(cols, headers, rows) {
-  if (!rows.length) return '\\textit{Nessuna riga.}\n';
-  return [
-    '{\\small',
-    `\\begin{xltabular}{\\linewidth}{@{}${cols}@{}}`,
-    '\\toprule',
-    headers.map((x) => `\\textbf{${tex(x)}}`).join(' & ') + ' \\\\',
-    '\\midrule\n\\endhead',
-    '\\bottomrule\n\\endfoot',
-    rows.map((r) => r.join(' & ') + ' \\\\').join('\n\\addlinespace[2pt]\n'),
-    '\\end{xltabular}}\n',
-  ].join('\n');
-}
-
-const campo = (label, value) => `\\campo{${tex(label)}}{${texBlock(value)}}\n`;
-const campi = (obj, defs) => defs.map((f) => campo(f.label, obj?.[f.key])).join('\n');
-const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '');
-
-// ---------------------------------------------------------------------------
-// Schede degli agenti, diagrammi e workflow (usati dal catalogo, dalla Parte II
-// e dall'export della singola Task Force)
-// ---------------------------------------------------------------------------
-
-/** Il riferimento a un agente: link alla sua scheda se è nel libro, altrimenti solo il nome. */
-function agentRef(groupId, agentId, name, ctx) {
-  const lab = ctx.agentLabel?.(groupId, agentId);
-  return lab ? `\\hyperref[${lab}]{${tex(name)}}` : tex(name);
-}
-
-/** La scheda di un agente: etichette, origine, dove è usato, campi; con o senza prompt. */
-export function agentSectionTex(a, g, ctx, { heading = 'section', withPrompt = true, slug } = {}) {
-  const out = [];
-  const label = ctx.agentLabel?.(g.id, a.id) || `agente:${slug || labelSlug(g.name)}:${labelSlug(a.id)}`;
-  out.push(`\\${heading}{${tex(a.nome || 'Agente senza nome')}}\\label{${label}}`);
-  const tags = [a.socratico ? 'socratico' : null, MODELLI[a.modello] ? `modello ${MODELLI[a.modello].toLowerCase()}` : null,
-    a.temperatura !== undefined && a.temperatura !== '' ? `temperatura ${a.temperatura}` : null].filter(Boolean);
-  if (tags.length) out.push(`\\noindent${tags.map((t) => `\\etichetta{${tex(t)}}`).join('~')}\\par\\smallskip`);
-  out.push(`\\noindent\\textit{Task Force ${tex(g.name)}.}\\par\\smallskip`);
-  if (a.origine) {
-    const who = `${tex(a.origine.nome || 'un agente')} di \\guillemotleft{}${tex(a.origine.groupName)}\\guillemotright{}`;
-    const src = ctx.agentLabel?.(a.origine.groupId, a.origine.agentId);
-    out.push(`\\noindent\\textit{Copiato e adattato da ${src ? `\\hyperref[${src}]{${who}}` : who}.}\\par\\smallskip`);
-  }
-  const by = reusers(ctx.groups || [g], a.id);
-  if (by.length) out.push(`\\noindent\\textit{Copiato da: ${by.map(tex).join(', ')}.}\\par\\smallskip`);
-  const where = usedIn(ctx.groups || [g], g.id, a.id);
-  out.push(`\\noindent\\textit{Nei workflow: ${where.length ? where.map(({ group, wf }) => {
-    const wl = ctx.wfLabel?.(group.id, wf.id);
-    const name = `${tex(wf.nome || 'Workflow')}${group.id === g.id ? '' : ` (${tex(group.name)})`}`;
-    return wl ? `\\hyperref[${wl}]{${name}}` : name;
-  }).join(', ') : 'nessuno'}.}\\par\\smallskip`);
-  out.push('\\begin{description}[style=nextline,leftmargin=1em,labelindent=0pt]');
-  for (const f of FIELDS.agent) out.push(`  \\item[${tex(f.label)}] ${texBlock(a[f.key])}`);
-  if (a.socratico) out.push(`  \\item[Domande socratiche] ${texBlock(a.domande)}`);
-  if (a.origine) out.push(`  \\item[Cosa abbiamo adattato] ${texBlock(a.adattamento)}`);
-  out.push('\\end{description}');
-  if (withPrompt) out.push(promptTex(a, heading === 'section' ? 'subsection*' : 'subsubsection*'));
-  return out.join('\n') + '\n';
-}
-
-/** Il prompt corrente e la storia delle versioni. */
-function promptTex(a, heading = 'subsection*') {
-  const versioni = Array.isArray(a.versioni) ? a.versioni : [];
-  const out = [`\\${heading}{Prompt (versione corrente${versioni.length ? `, dopo v${versioni.length}` : ''})}`, verbatim(a.prompt)];
-  if (versioni.length) {
-    out.push(`\\${heading}{Storia delle versioni}`);
-    versioni.forEach((v) => {
-      out.push(`\\paragraph{v${v.n} \\textperiodcentered{} ${tex(fmtDate(v.at))}} ${texBlock(v.nota)}\\par`);
-      out.push(verbatim(v.prompt, 'fontsize=\\footnotesize'));
-    });
-  }
-  return out.join('\n');
-}
 
 /**
  * Il grafo di un workflow in TikZ. Le posizioni vengono dal compositore, ma le
@@ -211,233 +131,170 @@ export function tikzGraph(wf, c) {
   return `\\begin{center}\n${width > 15.5 ? `\\resizebox{\\linewidth}{!}{%\n${body}%\n}` : body}\n\\end{center}\n`;
 }
 
-/** Un workflow: diagramma, come funziona (con i rimandi alle schede), verifica, domande. */
-export function workflowTex(wf, g, ctx, { heading = 'chapter', withGroup = false } = {}) {
-  const c = { doc: g.data, catalog: ctx.catalog, groupId: g.id };
-  const out = [];
-  const lab = ctx.wfLabel?.(g.id, wf.id);
-  out.push(`\\${heading}{${tex(wf.nome || 'Workflow')}${withGroup ? ` \\textperiodcentered{} ${tex(g.name)}` : ''}}${lab ? `\\label{${lab}}` : ''}`);
-  out.push(`\\noindent\\etichetta{${tex(PATTERNS[wf.pattern] || wf.pattern || 'pattern non indicato')}}~\\textit{Task Force ${tex(g.name)}.}\\par\\medskip`);
-  if (filled(wf.motivazione)) out.push(campo('Perché questo pattern', wf.motivazione));
-  out.push(tikzGraph(wf, c));
-  const sub = heading === 'chapter' ? 'section*' : 'subsection*';
-  out.push(`\\${sub}{Come funziona}`);
-  const steps = readingOrder(wf, c).filter((r) => r.node.tipo !== 'output');
-  if (!steps.length) out.push('\\textit{Grafo vuoto.}\n');
-  else {
-    out.push('\\begin{enumerate}[leftmargin=*]');
-    for (const r of steps) {
-      let who;
-      if (r.node.tipo === 'umano') who = `\\colorbox{giallo!45}{\\textbf{${tex(r.label)}}} --- ${tex(r.sub)}`;
-      else if (r.node.tipo === 'input') who = `\\textbf{${tex(r.label)}}`;
-      else {
-        const res = resolveAgent(r.node.agente, c.doc, c.catalog, c.groupId);
-        const [gid, aid] = isExternal(r.node.agente) ? r.node.agente.split('/') : [g.id, r.node.agente];
-        who = `\\textbf{${res ? agentRef(gid, aid, r.label, ctx) : tex(r.label)}}${isExternal(r.node.agente) ? ` \\textit{(${tex(r.sub)})}` : ''}`;
-      }
-      const to = r.to.map((t) => `${tex(t.label)}${filled(t.condizione) ? ` se ${tex(t.condizione)}` : ''}${t.ritorno ? ' (ritorno)' : ''}`).join('; ');
-      out.push(`  \\item ${who}${filled(r.node.nota) ? `: ${tex(r.node.nota)}` : ''}${to ? ` $\\rightarrow$ ${to}` : ''}`);
-    }
-    out.push('\\end{enumerate}');
-  }
-  out.push(`\\${sub}{Verifica del grafo}\n\\begin{itemize}[leftmargin=*]`);
-  for (const k of graphCheck(wf, c).checks) out.push(`  \\item[${k.ok ? '\\textcolor{verde}{\\checkmark}' : '\\textcolor{rosso}{$\\square$}'}] ${tex(k.label)}${k.detail ? ` (${tex(k.detail)})` : ''}`);
-  out.push('\\end{itemize}');
-  out.push(campi(wf, FIELDS.workflow.slice(1)));
-  if (filled(wf.passi)) out.push(campo('I passi in parole', wf.passi));
-  if (filled(wf.dsl)) out.push(`\\${sub}{Configurazione del workflow}`, verbatim(wf.dsl));
-  if (filled(wf.screenshot)) out.push(campo('Screenshot', wf.screenshot));
-  return out.join('\n') + '\n';
+
+// ---------------------------------------------------------------------------
+// Il racconto (narrativa.js) → LaTeX
+// ---------------------------------------------------------------------------
+
+/** Testo di un paragrafo: escape, poi **grassetto** e *corsivo*. */
+export function inline(value) {
+  return String(value ?? '').split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\s\n][^*\n]*\*)/).map((x) => {
+    if (/^`[^`]+`$/.test(x)) return `\\texttt{${tex(x.slice(1, -1))}}`;
+    if (/^\*\*[^*]+\*\*$/.test(x)) return `\\textbf{${tex(x.slice(2, -2))}}`;
+    if (/^\*[^*].*\*$/.test(x)) return `\\emph{${tex(x.slice(1, -1))}}`;
+    return tex(x);
+  }).join('');
+}
+/** Più paragrafi; dentro un paragrafo gli a capo restano a capo. */
+const par = (value) => String(value ?? '').replace(/\r/g, '').trim().split(/\n\s*\n/)
+  .map((p) => p.split('\n').map((l) => inline(l.trim())).filter(Boolean).join(' \\newline\n')).join('\n\n');
+/** In una cella: niente paragrafi vuoti, a capo con \newline. */
+const cella = (value) => (filled(value) ? String(value).replace(/\r/g, '').trim().split(/\n+/).map((l) => inline(l.trim())).filter(Boolean).join(' \\newline ') : '---');
+
+/** Tabella a tutta pagina (si spezza tra le pagine), con le larghezze relative delle colonne. */
+function tabella({ colonne, righe }) {
+  if (!righe.length) return '';
+  const tot = colonne.reduce((n, c) => n + (c.w || 1), 0);
+  const spec = colonne.map((c) => `>{\\raggedright\\arraybackslash\\hsize=${((c.w || 1) * colonne.length / tot).toFixed(3)}\\hsize}X`).join('');
+  return [
+    '{\\small\\renewcommand{\\arraystretch}{1.25}',
+    `\\begin{xltabular}{\\linewidth}{@{}${spec}@{}}`,
+    '\\arrayrulecolor{linea}\\toprule',
+    `\\rowcolor{blu50}${colonne.map((c) => `\\textcolor{blu}{\\textbf{${tex(c.h)}}}`).join(' & ')} \\\\`,
+    '\\midrule\n\\endhead',
+    '\\bottomrule\n\\endfoot',
+    righe.map((r) => r.map(cella).join(' & ') + ' \\\\').join('\n\\midrule[0.2pt]\n'),
+    '\\end{xltabular}}\n',
+  ].join('\n');
 }
 
-/** Capitolo 8 · Prototipo: descrizione, valutazione, registro e codice completo. */
-function prototipoTex(group, ctx) {
-  const p = group.data?.prototipo || {};
-  const r = protoPython(group, { groups: ctx.groups });
-  if (!r) return '\\textit{Nessun workflow da prototipare.}\n';
-  const m = r.modello;
-  const wl = ctx.wfLabel(group.id, m.wf.id);
-  const nome = tex(m.wf.nome || 'Workflow');
-  const out = [
-    `Il prototipo esegue il workflow \\guillemotleft{}${wl ? `\\hyperref[${wl}]{${nome}}` : nome}\\guillemotright{}${m.wf.pattern ? ` (${tex(PATTERNS[m.wf.pattern] || m.wf.pattern)})` : ''}: `
-      + `${m.agenti.length} agenti, ${m.nodi.filter((n) => n.tipo === 'umano').length} passi umani, ${m.frecce.length} frecce. `
-      + `Si prova con l'app \\texttt{${tex(r.nomeFile.replace(/\.py$/, '.html'))}} (un file che si apre con un doppio clic nel browser) o dentro AIM-PRO Lab. `
-      + `Il codice qui sotto è lo stesso workflow come programma Python, \\texttt{${tex(r.nomeFile)}}, generato dai capitoli su agenti, prompt e workflow: si esegue con \\texttt{python3 ${tex(r.nomeFile)}} (simulazione) oppure con l'opzione \\texttt{-{}-modello}.\\par\\medskip\n`,
-  ];
-  if (m.avvisi.length) out.push(campo('Da sistemare', m.avvisi.join('\n')));
-  out.push(campo("Come l'abbiamo eseguito", PROTO_MODALITA[p.modalita] || ''));
-  for (const f of FIELDS.prototipo) out.push(campo(f.label, p[f.key]));
-  out.push("\\section{Registro di un'esecuzione}", filled(p.registro) ? verbatim(p.registro, 'fontsize=\\footnotesize') : '\\textit{Nessuna esecuzione registrata.}\n');
-  out.push('\\section{Il codice}', verbatim(r.codice, 'fontsize=\\scriptsize,numbers=left,numbersep=4pt'));
+/** Le barre dei test: una riga per tipo, passati in verde, parziali in ambra, falliti in rosso. */
+function barre(serie) {
+  if (!serie.length) return '';
+  const max = Math.max(...serie.map((s) => s.passato + s.parziale + s.fallito));
+  const u = Math.min(1.6, 9.5 / max); // cm per test
+  const out = ['\\begin{center}\\begin{tikzpicture}[font=\\small]'];
+  serie.forEach((s, i) => {
+    const y = -i * 0.75;
+    out.push(`  \\node[anchor=east, text=testo] at (-0.2,${y}) {${tex(s.label)}};`);
+    let x = 0;
+    for (const [k, col] of [['passato', 'verde'], ['parziale', 'ambra'], ['fallito', 'rosso']]) {
+      if (!s[k]) continue;
+      out.push(`  \\fill[${col}, rounded corners=2pt] (${x.toFixed(2)},${y - 0.25}) rectangle (${(x + s[k] * u - 0.05).toFixed(2)},${y + 0.25});`);
+      out.push(`  \\node[text=white, font=\\small\\bfseries] at (${(x + (s[k] * u) / 2).toFixed(2)},${y}) {${s[k]}};`);
+      x += s[k] * u;
+    }
+  });
+  const yl = -serie.length * 0.75 - 0.1;
+  out.push(`  \\node[anchor=west, font=\\footnotesize, text=muted] at (0,${yl}) {\\textcolor{verde}{\\rule{8pt}{8pt}} passati \\quad \\textcolor{ambra}{\\rule{8pt}{8pt}} parziali \\quad \\textcolor{rosso}{\\rule{8pt}{8pt}} falliti};`);
+  out.push('\\end{tikzpicture}\\end{center}\n');
   return out.join('\n');
 }
 
-// ---------------------------------------------------------------------------
-// Una Task Force → una \part con 12 capitoli
-// ---------------------------------------------------------------------------
+const TONI = { info: 'riquadroInfo', ok: 'riquadroOk', rotto: 'riquadroRotto', nota: 'riquadroNota', citazione: 'riquadroCitazione' };
+const elencoTex = (items, numerato) => `\\begin{${numerato ? 'enumerate' : 'itemize'}}\n${items.map((x) => `  \\item ${par(x)}`).join('\n')}\n\\end{${numerato ? 'enumerate' : 'itemize'}}\n`;
 
-/**
- * @param group  { id, name, data }
- * @param ctx.slug       prefisso delle label di questa parte
- * @param ctx.agentLabel funzione (groupId, agentId) → label dell'agente, se esiste nel libro
- */
-export function groupToLatex(group, { slug = labelSlug(group.name), agentLabel = () => null, wfLabel = () => null, allGroups = [group], inBook = false } = {}) {
-  const ctx = { agentLabel, wfLabel, groups: allGroups, catalog: buildCatalog(allGroups) };
-  const d = group.data || {};
-  const out = [];
-  const L = (key) => `cap:${slug}:${key}`;
-  const chapter = (key) => {
-    const s = SECTIONS.find((x) => x.key === key);
-    out.push(`\n\\chapter{${tex(s.titolo)}}\\label{${L(key)}}\n`);
-  };
-  const titolo = filled(d.titolo) ? d.titolo.trim() : group.name;
-  const sottotitolo = [`Task Force ${group.name}`, d.settore].filter(filled).map(tex).join(' \\textperiodcentered{} ');
-
-  out.push(`% ${'='.repeat(70)}\n% Task Force: ${verbText(group.name).replace(/\n/g, ' ')}\n% ${'='.repeat(70)}`);
-  out.push(`\\part[${tex(titolo)}]{${tex(titolo)}\\\\[2ex]{\\Large\\normalfont ${sottotitolo}}${filled(d.membri) ? `\\\\[1ex]{\\large\\normalfont\\itshape ${tex(d.membri.trim())}}` : ''}}\\label{part:${slug}}\n`);
-
-  const personas = items(d.personas);
-  const personaName = new Map(personas.map((p, i) => [p.id, `P${i + 1} ${p.nome || ''}`.trim()]));
-  const agents = items(d.agents);
-
-  // 1 · Scenario
-  chapter('scenario');
-  out.push(`\\begin{induefrasi}\n${texBlock(d.sintesi)}\n\\end{induefrasi}\n`);
-  out.push(`\\noindent\\textbf{Autori:} ${filled(d.membri) ? tex(d.membri.trim()) : NA}\\par\\medskip\n`);
-  out.push(campi(d.scenario, FIELDS.scenario));
-  if (filled(d.scenario?.foto)) out.push(campo('Foto della lavagna', d.scenario.foto));
-
-  // 2 · Personas
-  chapter('personas');
-  if (!personas.length) out.push('\\textit{Nessuna persona.}\n');
-  personas.forEach((p, i) => {
-    out.push(`\\section{P${i + 1} \\textperiodcentered{} ${tex(p.nome || 'Senza nome')}}\\label{persona:${slug}:${labelSlug(p.id)}}`);
-    out.push(`\\noindent\\etichetta{${tex(PERSONA_TIPI[p.tipo] || 'tipo non indicato')}}\\par\\smallskip`);
-    if (filled(p.frase)) out.push(`\\begin{quote}\\itshape ${texBlock(p.frase)}\\end{quote}`);
-    out.push('\\begin{description}[style=nextline,leftmargin=1em,labelindent=0pt]');
-    for (const f of FIELDS.persona.filter((x) => x.key !== 'frase')) out.push(`  \\item[${tex(f.label)}] ${texBlock(p[f.key])}`);
-    if (p.aiDraft) out.push(`  \\item[Bozza con AI: cosa abbiamo cambiato] ${texBlock(p.modifiche)}`);
-    out.push('\\end{description}\n');
-  });
-
-  // 3 · User stories
-  chapter('stories');
-  const stories = items(d.stories);
-  out.push(longTable('P{0.5cm}P{2.6cm}LLP{4.2cm}P{1.1cm}', ['#', 'Come…', 'voglio…', 'per…', 'Dato / quando / allora', 'Neg.'], stories.map((s, i) => [
-    String(i + 1), cellTex(personaName.get(s.persona)), cellTex(s.voglio), cellTex(s.per),
-    `\\textbf{Dato} ${filled(s.dato) ? tex(s.dato) : '\\dots'}; \\textbf{quando} ${filled(s.quando) ? tex(s.quando) : '\\dots'}; \\textbf{allora} ${filled(s.allora) ? tex(s.allora) : '\\dots'}`,
-    s.negativa ? 'sì' : 'no',
-  ])));
-
-  // 4 · Mockup
-  chapter('mockup');
-  out.push(campi(d.mockup, FIELDS.mockup));
-  if (filled(d.mockup?.foto)) out.push(campo('Foto del mockup', d.mockup.foto));
-
-  // 5 · Agenti, 6 · Prompt e versioni, 7 · Workflow
-  // nel libro rimandano al catalogo (Parte I) e ai workflow (Parte II); da soli contengono tutto
-  const wfs = workflowsOf(d);
-  if (inBook) {
-    chapter('agents');
-    if (!agents.length) out.push('\\textit{Nessun agente.}\n');
-    else {
-      out.push('Le schede complete, con prompt e versioni, sono nella Parte~\\ref{part:catalogo}.\n\\begin{itemize}[leftmargin=*]');
-      for (const a of agents) out.push(`  \\item \\textbf{${agentRef(group.id, a.id, a.nome || 'Agente senza nome', ctx)}}${a.socratico ? ' (socratico)' : ''} --- ${tex(a.ruolo || '')}`);
-      out.push('\\end{itemize}');
-    }
-    chapter('prompt');
-    out.push(agents.length ? 'I prompt, nella versione corrente e con la storia delle versioni, sono nelle schede della Parte~\\ref{part:catalogo}.\n' : '\\textit{Nessun agente.}\n');
-    chapter('workflow');
-    if (!wfs.length) out.push('\\textit{Nessun workflow.}\n');
-    else {
-      out.push('I diagrammi e la verifica sono nella Parte~\\ref{part:workflow}.\n\\begin{itemize}[leftmargin=*]');
-      for (const wf of wfs) {
-        const wl = wfLabel(group.id, wf.id);
-        out.push(`  \\item \\textbf{${wl ? `\\hyperref[${wl}]{${tex(wf.nome || 'Workflow')}}` : tex(wf.nome || 'Workflow')}} --- ${tex(PATTERNS[wf.pattern] || wf.pattern || 'pattern non indicato')}`);
-      }
-      out.push('\\end{itemize}');
-    }
-  } else {
-    chapter('agents');
-    if (!agents.length) out.push('\\textit{Nessun agente.}\n');
-    agents.forEach((a) => out.push(agentSectionTex(a, group, ctx, { withPrompt: false, slug })));
-    chapter('prompt');
-    if (!agents.length) out.push('\\textit{Nessun agente.}\n');
-    agents.forEach((a) => out.push(`\\section{Prompt di ${tex(a.nome || 'agente senza nome')}}`, promptTex(a)));
-    chapter('workflow');
-    if (!wfs.length) out.push('\\textit{Nessun workflow.}\n');
-    wfs.forEach((wf) => out.push(workflowTex(wf, group, ctx, { heading: 'section' })));
+/** Un blocco del racconto in LaTeX. */
+function bloccoTex(b, ctx) {
+  switch (b.t) {
+    case 'p': return `${par(b.testo)}\n`;
+    case 'titoletto': return `\\subsection*{${tex(b.testo)}}\n`;
+    case 'elenco': return elencoTex(b.items, b.numerato);
+    case 'box': return `\\begin{${TONI[b.tono] || 'riquadroInfo'}}{${tex(b.titolo || '')}}\n${b.items ? elencoTex(b.items, false) : par(b.testo)}\n\\end{${TONI[b.tono] || 'riquadroInfo'}}\n`;
+    case 'citazione': return `\\begin{citazione}\n${par(b.testo)}${b.chi ? `\\par\\smallskip{\\normalsize\\normalfont\\color{muted}--- ${tex(b.chi)}}` : ''}\n\\end{citazione}\n`;
+    case 'numeri': return numeriTex(b.items);
+    case 'tabella': return tabella(b);
+    case 'persone': return b.items.map((p) => [
+      `\\begin{persona}{${tex(p.nome)}}{${tex(p.tipo)}}`,
+      p.frase ? `{\\large\\itshape\\color{viola} \\guillemotleft{}${tex(p.frase)}\\guillemotright{}}\\par\\medskip` : '',
+      p.righe.length ? `\\begin{description}[style=sameline, leftmargin=0pt, labelsep=.5em, itemsep=2pt, font=\\color{blu}\\bfseries]\n${p.righe.map(([k, v]) => `  \\item[${tex(k)}.] ${cella(v)}`).join('\n')}\n\\end{description}` : '',
+      p.nota ? `\\par\\smallskip{\\footnotesize\\color{muted}\\itshape ${tex(p.nota)}}` : '',
+      '\\end{persona}\n'].filter(Boolean).join('\n')).join('\n');
+    case 'storyboard': return `\\begin{tcbraster}[raster columns=${b.items.length}, raster equal height, raster column skip=8pt]\n${b.items.map((x) => `\\begin{schermata}{${tex(x.titolo)}}\n${cella(x.testo)}\n\\end{schermata}`).join('\n')}\n\\end{tcbraster}\n`;
+    case 'workflow': return `\\begin{figure}[H]\n\\centering\n${tikzGraph(b.wf, { doc: b.group.data, catalog: ctx.catalog, groupId: b.group.id })}\\caption{${tex(b.didascalia)}}\\label{${labelSlug(b.label)}}\n\\end{figure}\n`;
+    case 'barre': return barre(b.serie);
+    case 'codice': return `\\begin{tcolorbox}[codice, title={${tex(b.titolo || '')}}]\n${verbatim(b.testo, 'fontsize=\\scriptsize,frame=none')}\\end{tcolorbox}\n`;
+    case 'rimando': return `\\noindent{\\color{muted}$\\rightarrow$ ${tex(b.testo)}: \\hyperref[${labelSlug(b.label)}]{pagina~\\pageref*{${labelSlug(b.label)}}}.}\\par\n`;
+    default: return '';
   }
+}
 
-  // 8 · Prototipo
-  chapter('prototipo');
-  out.push(prototipoTex(group, ctx));
+/** I numeri del progetto, in riquadri affiancati. */
+function numeriTex(list) {
+  if (!list.length) return '';
+  return `\\begin{tcbraster}[raster columns=${list.length}, raster equal height, raster column skip=6pt]\n${list.map((x) => `\\begin{numero}{\\Large\\bfseries\\color{blu} ${tex(x.n)}}\\par{\\footnotesize\\color{muted} ${tex(x.label)}}\\end{numero}`).join('\n')}\n\\end{tcbraster}\n`;
+}
 
-  // 9 · Test
-  chapter('tests');
-  const tests = items(d.tests);
-  const count = (k, v) => tests.filter((t) => t[k] === v).length;
-  out.push(`\\noindent Casi: ${tests.length} (${Object.entries(TEST_TIPI).map(([k, l]) => `${tex(l.toLowerCase())} ${count('tipo', k)}`).join(', ')}).\\newline`);
-  out.push(`Esiti: ${Object.entries(ESITI).map(([k, l]) => `${tex(l.toLowerCase())} ${count('esito', k)}`).join(', ')}.\\par\\medskip\n`);
-  out.push(longTable('P{0.4cm}P{1.3cm}LLLP{1.4cm}P{0.9cm}', ['#', 'Tipo', 'Input', 'Atteso', 'Ottenuto', 'Esito', 'Chiam.'], tests.map((t, i) => [
-    String(i + 1), cellTex(TEST_TIPI[t.tipo] || t.tipo), cellTex(t.input), cellTex(t.atteso),
-    cellTex(t.ottenuto) + (filled(t.note) ? ` \\newline\\textit{${tex(t.note)}}` : ''), cellTex(ESITI[t.esito] || t.esito), filled(t.chiamate) ? tex(t.chiamate) : NA,
-  ])));
-  out.push(campo('Correzioni dopo i test', d.testsNote?.correzioni));
-
-  // 9 · Analisi critica
-  chapter('analisi');
-  const an = d.analisi || {};
-  out.push(longTable('P{2.2cm}LLL', ['Criterio', ...OUTPUTS.map((o) => o.label.replace('Output ', 'Output\u00a0'))], [
-    ['\\textbf{Caso}', ...OUTPUTS.map((o) => cellTex(an[o.key]?.caso))],
-    ...CRITERI.map((c) => [`\\textbf{${tex(c.label)}}`, ...OUTPUTS.map((o) => cellTex(an[o.key]?.[c.key]))]),
-  ]));
-  out.push(campo('Se andasse in produzione domani, quale sarebbe il danno peggiore?', an.danno));
-  out.push(campo('La domanda del Consiglio', an.consiglioDomanda));
-  out.push(campo('La nostra risposta', an.consiglio));
-  out.push(campo('Cosa abbiamo cambiato', an.cambiato));
-
-  // 10 · Etica e sostenibilità
-  chapter('etica');
-  const e = d.etica || {};
-  out.push(longTable('P{0.4cm}P{4cm}LLL', ['#', 'Domanda', 'Previsto (ven.)', 'Osservato (sab.)', 'Cosa cambiamo'], DOMANDE_ETICA.map((q, i) => {
-    const r = e['q' + (i + 1)] || {};
-    return [String(i + 1), tex(q), cellTex(r.previsto), cellTex(r.osservato), cellTex(r.cambiamo)];
-  })));
-  out.push(campo("Fascia dell'AI Act", [FASCE[e.fascia], e.fasciaMotivo].filter(filled).join('. ')));
-  out.push(campo('Supervisione umana', SUPERVISIONE[e.supervisione]));
-  out.push(campo('Rischi residui', e.rischi));
-  out.push('\\subsection*{Bilancio di sobrietà}');
-  out.push(longTable('P{4cm}L', ['Voce', 'Valore'], FIELDS.bilancio.map((f) => [tex(f.label), cellTex(e.bilancio?.[f.key])])));
-
-  // 11 · Competenze e lezioni
-  chapter('competenze');
-  const c = d.competenze || {};
-  out.push(longTable('P{3.4cm}P{1.8cm}P{1.8cm}LL', ['Competenza', 'Venerdì', 'Sabato', 'Dove', 'Prova'], COMPETENZE.map((k) => {
-    const r = c[k.key] || {};
-    return [tex(k.label), tex(LIVELLI_COMP[r.prima] || '—'), tex(LIVELLI_COMP[r.livello] || '—'), cellTex(r.dove), cellTex(r.prova)];
-  })));
-  out.push(campi(c, FIELDS.competenzeFinali));
-
+/** I prompt completi di una Task Force: nel capitolo (da solo) o in appendice (nel libro). */
+function promptTex(cap, { slug, heading, label }) {
+  const out = [`\\${heading}{${heading === 'section*' ? 'I prompt degli agenti' : tex(cap.gruppo)}}\\label{${labelSlug(label)}}`];
+  if (!cap.prompt.length) out.push('\\textit{Nessun agente.}');
+  for (const a of cap.prompt) {
+    const tags = [a.socratico ? 'socratico' : '', a.modello ? `modello ${a.modello.toLowerCase()}` : '', a.temperatura !== undefined && a.temperatura !== '' ? `temperatura ${a.temperatura}` : '',
+      a.versioni.length ? `versione ${a.versioni.length}` : ''].filter(Boolean);
+    out.push(`\\subsection*{${tex(a.agente)}}\\label{${labelSlug(`agente:${slug}:${a.id}`)}}`);
+    if (tags.length) out.push(`${tags.map((x) => `\\etichetta{${tex(x)}}`).join('~')}\\par\\smallskip`);
+    out.push(verbatim(a.testo, 'fontsize=\\footnotesize'));
+    const prec = a.versioni.filter((v) => v.n < a.versioni.length);
+    if (prec.length) {
+      out.push('{\\small\\textbf{\\color{blu}Le versioni precedenti}}\\par');
+      for (const v of prec) out.push(`{\\small\\textbf{v${v.n}.} ${tex(v.nota)}}\\par`, verbatim(v.testo, 'fontsize=\\scriptsize'));
+    }
+  }
   return out.join('\n') + '\n';
 }
 
 // ---------------------------------------------------------------------------
-// Preambolo e documento
+// Una Task Force → un capitolo del libro, in sei sezioni
 // ---------------------------------------------------------------------------
 
-export const PREAMBLE = String.raw`% Preambolo del libro "Agenti al Lavoro" — generato da AIM-PRO Lab.
+/**
+ * Il capitolo di una Task Force.
+ * @param opts.slug     prefisso delle label (cap:<slug>, wf:<slug>:<id>, agente:<slug>:<id>)
+ * @param opts.inBook   nel libro i prompt completi vanno in appendice
+ * @param opts.allGroups tutte le Task Force (riuso, catalogo)
+ */
+export function groupToLatex(group, { slug = labelSlug(group.name), allGroups = [group], inBook = false } = {}) {
+  const cap = capitolo(group, { groups: allGroups, inBook, slug });
+  const ctx = { catalog: buildCatalog(allGroups.some((g) => g.id === group.id) ? allGroups : [group, ...allGroups]) };
+  const out = [`% ${'='.repeat(70)}\n% Task Force: ${verbText(group.name).replace(/\n/g, ' ')}\n% ${'='.repeat(70)}`];
+  out.push(`\\chapter{${tex(cap.titolo)}}\\label{cap:${slug}}`);
+  out.push(`\\capinfo{Task Force ${tex(cap.gruppo)}${cap.settore ? ` \\textperiodcentered{} ${tex(cap.settore)}` : ''}}{${cap.membri ? tex(cap.membri) : ''}}`);
+  if (cap.sintesi) out.push(`\\begin{induefrasi}\n${par(cap.sintesi)}\n\\end{induefrasi}`);
+  out.push(numeriTex(cap.numeri));
+  for (const s of cap.sezioni) {
+    out.push(`\\section{${tex(s.titolo)}}\\label{sec:${slug}:${s.key}}`);
+    out.push(...s.blocchi.map((b) => bloccoTex(b, ctx)));
+  }
+  if (!inBook) out.push(promptTex(cap, { slug, heading: 'section*', label: `prompt:${slug}` }));
+  return out.join('\n') + '\n';
+}
+
+// ---------------------------------------------------------------------------
+// Preambolo, copertina e documento
+// ---------------------------------------------------------------------------
+
+/** Il logo AIM-PRO in TikZ (dallo stesso SVG delle slide): \logoaimpro[colore della scritta]{larghezza}. */
+function logoTex() {
+  const paths = [...AIMPRO_LOGO.matchAll(/<path fill="([^"]+)" d="([^"]+)"\/>/g)].map(([, fill, d]) => {
+    const col = fill === 'currentColor' ? '#1' : fill.toLowerCase() === '#ffffff' ? 'white' : fill.toLowerCase() === '#5f56a5' ? 'viola' : 'menta';
+    return `\\fill[${col}] svg {${d}};`;
+  });
+  return `\\newcommand{\\logoaimpro}[2][inchiostro]{\\resizebox{#2}{!}{\\begin{tikzpicture}[yscale=-1]${paths.join('')}\\end{tikzpicture}}}`;
+}
+
+export const PREAMBLE = String.raw`% Preambolo del libro "Agenti al Lavoro" — generato da AIM-PRO Lab, nello stile di AIM-PRO (aim-pro.eu).
 % Compila con pdfLaTeX (predefinito su Overleaf), XeLaTeX o LuaLaTeX.
 \usepackage{iftex}
 \ifPDFTeX
   \usepackage[T1]{fontenc}
   \usepackage[utf8]{inputenc}
-  \usepackage{lmodern}
 \else
   \usepackage{fontspec}
 \fi
+\IfFileExists{inter.sty}{\usepackage[sfdefault]{inter}}{\usepackage{lmodern}\renewcommand{\familydefault}{\sfdefault}}
 \usepackage[italian]{babel}
-\usepackage[a4paper,margin=2.4cm,headheight=14pt]{geometry}
+\usepackage[a4paper,margin=2.3cm,top=2.6cm,bottom=2.6cm,headheight=15pt]{geometry}
 \usepackage{microtype}
 \usepackage{textcomp}
 \usepackage{amssymb}
@@ -447,65 +304,142 @@ export const PREAMBLE = String.raw`% Preambolo del libro "Agenti al Lavoro" — 
 \usepackage{fvextra}
 \usepackage[most]{tcolorbox}
 \usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont={bf,color=blu},textfont={color=testo}]{caption}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta,svg.path,shadings}
 \usepackage[hidelinks,bookmarksnumbered]{hyperref}
 
-% Palette di AIM-PRO
-\definecolor{primario}{HTML}{5F56A5}
-\definecolor{secondario}{HTML}{A3D9CC}
-\definecolor{giallo}{HTML}{FFC000}
-\definecolor{rosso}{HTML}{E26D5A}
-\definecolor{verde}{HTML}{2F9E6F}
-\definecolor{linea}{HTML}{C9C9C4}
-\definecolor{inchiostro}{HTML}{23243A}
+% Colori di AIM-PRO: il blu, l'ardesia e le pillole del sito; il viola e il menta del logo; il blu notte della copertina
+\definecolor{notte}{HTML}{06184F}
+\definecolor{notte2}{HTML}{020B2E}
+\definecolor{blu}{HTML}{1D4ED8}
+\definecolor{blu50}{HTML}{EFF6FF}
+\definecolor{bluchiaro}{HTML}{DBEAFE}
+\definecolor{viola}{HTML}{5F56A5}
+\definecolor{menta}{HTML}{A3D9CC}
+\definecolor{verde}{HTML}{047857}
+\definecolor{verde50}{HTML}{ECFDF5}
+\definecolor{ambra}{HTML}{D97706}
+\definecolor{rosso}{HTML}{B91C1C}
+\definecolor{rosso50}{HTML}{FEF2F2}
+\definecolor{inchiostro}{HTML}{0F172A}
+\definecolor{testo}{HTML}{334155}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{linea}{HTML}{E2E8F0}
+\definecolor{ardesia50}{HTML}{F8FAFC}
+% nomi usati dai diagrammi
+\colorlet{primario}{blu}
+\colorlet{secondario}{menta}
 
 % Stili dei diagrammi dei workflow
 \tikzset{
-  nodo/.style={draw, rounded corners=3pt, align=center, font=\footnotesize, inner sep=3pt, line width=0.7pt, text width=2.6cm, minimum height=1cm},
-  tipo-agente/.style={fill=primario!10, draw=primario},
-  tipo-umano/.style={fill=giallo!35, draw=giallo!70!black},
-  tipo-io/.style={fill=secondario!45, draw=secondario!50!black, rounded corners=9pt},
+  nodo/.style={draw, rounded corners=4pt, align=center, font=\footnotesize, inner sep=3pt, line width=0.7pt, text width=2.6cm, minimum height=1cm, text=inchiostro},
+  tipo-agente/.style={fill=blu50, draw=blu},
+  tipo-umano/.style={fill=verde50, draw=verde, rounded corners=10pt},
+  tipo-io/.style={fill=ardesia50, draw=muted, rounded corners=9pt},
   esterno/.style={dashed},
-  freccia/.style={-{Stealth[length=2.2mm]}, draw=inchiostro!65, line width=0.7pt},
-  etichetta-freccia/.style={fill=white, font=\scriptsize, inner sep=1pt, pos=0.38},
+  freccia/.style={-{Stealth[length=2.2mm]}, draw=muted, line width=0.7pt},
+  etichetta-freccia/.style={fill=white, font=\scriptsize, text=testo, inner sep=1pt, pos=0.38},
 }
 
-% I capitoli ricominciano da 1 in ogni parte (una parte = una Task Force)
-\counterwithin*{chapter}{part}
-\renewcommand{\theHchapter}{\thepart.\arabic{chapter}}
-\setcounter{tocdepth}{0}
+\setcounter{tocdepth}{1}
+\color{testo}
 
-% Titoli
-\titleformat{\chapter}[display]{\normalfont\bfseries\color{inchiostro}}{\large\color{primario}\MakeUppercase{\chaptertitlename}~\thechapter}{4pt}{\huge}
-\titlespacing*{\chapter}{0pt}{-12pt}{18pt}
-\titleformat{\section}{\normalfont\Large\bfseries\color{primario}}{}{0pt}{}
-\titleformat*{\subsection}{\normalfont\large\bfseries}
+% Titoli: «Capitolo N» in una pillola blu, come le etichette del sito
+\titleformat{\part}[display]{\centering\normalfont\bfseries\color{inchiostro}}{\colorbox{bluchiaro}{\textcolor{blu}{\large\,\MakeUppercase{Parte}~\thepart\,}}}{14pt}{\Huge}
+\titleformat{\chapter}[display]{\normalfont\bfseries\color{inchiostro}}{\colorbox{bluchiaro}{\textcolor{blu}{\small\,\MakeUppercase{\chaptertitlename}~\thechapter\,}}}{10pt}{\fontsize{26}{30}\selectfont}
+\titlespacing*{\chapter}{0pt}{-20pt}{10pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{inchiostro}}{\textcolor{blu}{\thesection}}{0.6em}{}
+\titlespacing*{\section}{0pt}{22pt}{8pt}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{blu}}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{14pt}{4pt}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{4pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=3pt, topsep=4pt, leftmargin=1.5em}
+\setlist[itemize]{label=\textcolor{blu}{\small\textbullet}}
+\setlist[enumerate]{label=\textcolor{blu}{\bfseries\arabic*.}}
 
-% Colonne per le tabelle: L = larghezza libera, P{x} = larghezza fissa, entrambe a bandiera
-\newcolumntype{L}{>{\raggedright\arraybackslash}X}
-\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Intestazione e piede
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[R]{\footnotesize\color{muted}\nouppercase{\leftmark}}
+\fancyfoot[L]{\footnotesize\color{muted}AIM-PRO \textperiodcentered{} Corso di Perfezionamento in Prompting e Tecnologie AI}
+\fancyfoot[R]{\footnotesize\bfseries\color{blu}\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\footnotesize\bfseries\color{blu}\thepage}}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
 
-% Un campo del capitolo: etichetta in colore e testo sotto
-\newcommand{\campo}[2]{\par\noindent{\color{primario}\bfseries #1}\par\nopagebreak\noindent #2\par\medskip}
-% Una piccola etichetta colorata (tipo di persona, agente socratico...)
-\newcommand{\etichetta}[1]{\tcbox[on line,colback=secondario!45,colframe=secondario!45,boxsep=1pt,left=4pt,right=4pt,top=1pt,bottom=1pt,arc=6pt]{\small\bfseries #1}}
-% La sintesi "in due frasi" del capitolo
-\newtcolorbox{induefrasi}{colback=secondario!20,colframe=primario,arc=4pt,boxrule=0.8pt,title={In due frasi},fonttitle=\bfseries}
+% Riquadri
+\tcbset{aimpro/.style={enhanced, arc=6pt, boxrule=0.6pt, left=10pt, right=10pt, top=8pt, bottom=8pt, fonttitle=\bfseries\small, coltitle=inchiostro, before skip=8pt, after skip=10pt, breakable}}
+\newtcolorbox{induefrasi}{aimpro, colback=blu50, colframe=blu, boxrule=0pt, leftrule=4pt, arc=4pt, fontupper=\large\color{inchiostro}}
+\newtcolorbox{riquadroInfo}[1]{aimpro, colback=blu50, colframe=bluchiaro, title={\textcolor{blu}{#1}}, colbacktitle=blu50, titlerule=0pt}
+\newtcolorbox{riquadroOk}[1]{aimpro, colback=verde50, colframe=verde!25, title={\textcolor{verde}{#1}}, colbacktitle=verde50, titlerule=0pt}
+\newtcolorbox{riquadroRotto}[1]{aimpro, colback=rosso50, colframe=rosso!20, title={\textcolor{rosso}{#1}}, colbacktitle=rosso50, titlerule=0pt}
+\newtcolorbox{riquadroNota}[1]{aimpro, colback=ardesia50, colframe=linea, title={\textcolor{viola}{#1}}, colbacktitle=ardesia50, titlerule=0pt}
+\newtcolorbox{riquadroCitazione}[1]{aimpro, colback=white, colframe=viola, boxrule=0pt, leftrule=4pt, arc=0pt, title={\textcolor{viola}{#1}}, colbacktitle=white, titlerule=0pt, fontupper=\itshape}
+\newtcolorbox{citazione}{enhanced, frame hidden, colback=white, left=28pt, fontupper=\Large\bfseries\color{inchiostro}, before skip=14pt, after skip=14pt,
+  overlay={\node[anchor=north west, font=\fontsize{48}{48}\selectfont\bfseries, text=viola] at ([xshift=2pt, yshift=6pt]frame.north west) {\textquotedblleft};}}
+\newtcolorbox{numero}{enhanced, colback=white, colframe=linea, boxrule=0.6pt, arc=6pt, halign=center, valign=center, left=2pt, right=2pt, top=6pt, bottom=6pt}
+\newtcolorbox{schermata}[1]{enhanced, colback=white, colframe=inchiostro, boxrule=1.6pt, arc=10pt, fontupper=\small, title={#1}, fonttitle=\bfseries\small, colbacktitle=blu, coltitle=white, halign title=center, left=7pt, right=7pt}
+\newtcolorbox{persona}[2]{aimpro, colback=white, colframe=linea, title={\textcolor{inchiostro}{#1}\hfill\colorbox{bluchiaro}{\textcolor{blu}{\scriptsize\,#2\,}}}, colbacktitle=ardesia50, titlerule=0.6pt, fonttitle=\bfseries\large, fontupper=\small}
+\tcbset{codice/.style={aimpro, colback=ardesia50, colframe=linea, coltitle=muted, colbacktitle=ardesia50, titlerule=0pt, fonttitle=\footnotesize\bfseries}}
+\newcommand{\etichetta}[1]{\colorbox{bluchiaro}{\textcolor{blu}{\scriptsize\bfseries\,#1\,}}}
+\newcommand{\capinfo}[2]{{\color{muted}\large #1}\par{\color{muted}\itshape #2}\par\medskip}
 `;
 
-const docTitle = (titolo, sottotitolo) => String.raw`\title{\color{primario}\bfseries ${tex(titolo)}}
-\author{${tex(sottotitolo)}}
-\date{${tex(new Date().toLocaleDateString('it-IT', { dateStyle: 'long' }))}}`;
-
-/** Label degli agenti di tutto il libro, per i rimandi dal registro e dalle copie. */
-function agentLabels(groups, slugs) {
-  const map = new Map();
-  for (const g of groups) for (const a of items(g.data?.agents)) map.set(`${g.id}/${a.id}`, `agente:${slugs.get(g.id)}:${labelSlug(a.id)}`);
-  return (groupId, agentId) => map.get(`${groupId}/${agentId}`) || null;
+/** Una rete di punti luminosi per la copertina (come l'immagine del sito), sempre la stessa. */
+function reteTex() {
+  let seme = 7;
+  const caso = () => { seme = (seme * 16807) % 2147483647; return seme / 2147483647; };
+  const p = Array.from({ length: 55 }, () => [6 + Math.pow(caso(), .8) * 15, -1 - caso() * 17]);
+  const out = [];
+  for (let a = 0; a < p.length; a += 1) for (let b = a + 1; b < p.length; b += 1) {
+    if ((p[a][0] - p[b][0]) ** 2 + (p[a][1] - p[b][1]) ** 2 < 3.2 ** 2) out.push(`\\draw[cielo!70, opacity=.35, line width=.3pt] (${p[a][0].toFixed(2)},${p[a][1].toFixed(2)}) -- (${p[b][0].toFixed(2)},${p[b][1].toFixed(2)});`);
+  }
+  p.forEach(([x, y], k) => out.push(`\\fill[cielo, opacity=.25] (${x.toFixed(2)},${y.toFixed(2)}) circle (${(0.09 + (k % 4) * 0.03).toFixed(2)}); \\fill[white] (${x.toFixed(2)},${y.toFixed(2)}) circle (${(0.03 + (k % 4) * 0.012).toFixed(3)});`));
+  return out.join('\n');
 }
+
+/** La copertina: il blu notte con la rete e il logo AIM-PRO; sotto, il corso e l'università. */
+function copertina({ titolo, sottotitolo, riga }) {
+  return String.raw`\begin{titlepage}
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.north west)}]
+  \definecolor{cielo}{HTML}{60A5FA}
+  \shade[inner color=blu!80!cyan, outer color=notte2] (0,0) rectangle (\paperwidth,-0.70\paperheight);
+  \fill[notte2, opacity=.35] (0,-0.70\paperheight) rectangle (\paperwidth,-0.55\paperheight);
+  ${reteTex()}
+  \node[anchor=north west] at (2.2,-2.2) {\logoaimpro[white]{5.2cm}};
+  \node[anchor=north west, text width=13.5cm, align=flush left] at (2.2,-9.6) {\hyphenpenalty=10000\exhyphenpenalty=10000%
+    {\color{menta}\bfseries\large\MakeUppercase{${tex(sottotitolo)}}}\par\vspace{8pt}%
+    {\color{white}\bfseries\fontsize{40}{46}\selectfont ${tex(titolo)}\par}\vspace{12pt}%
+    {\color{bluchiaro}\large ${tex(riga)}}};
+  \fill[viola] (0,-0.70\paperheight) rectangle (0.55\paperwidth,{-0.70\paperheight-4pt});
+  \fill[menta] (0.55\paperwidth,-0.70\paperheight) rectangle (\paperwidth,{-0.70\paperheight-4pt});
+  \node[anchor=north west, text width=14cm, align=flush left] at (2.2,{-0.70\paperheight-1.6cm}) {\hyphenpenalty=10000%
+    {\color{inchiostro}\bfseries\Large ${tex(CORSO)}\par}\vspace{6pt}%
+    {\color{muted}\normalsize ${tex(UNIVERSITA)}}};
+  \node[anchor=south west] at (2.2,2.0cm-\paperheight) {\logoaimpro{3.4cm}};
+  \node[anchor=south east] at (\paperwidth-2.2cm,2.0cm-\paperheight) {\IfFileExists{img/unisalento.png}{\includegraphics[height=1.55cm]{img/unisalento.png}}{\color{inchiostro}\bfseries\large ${tex(UNIVERSITA)}}};
+\end{tikzpicture}
+\end{titlepage}
+`;
+}
+
+/** Il retro della copertina: chi, cosa, quando. */
+function colophon(righe) {
+  return String.raw`\thispagestyle{empty}
+\vspace*{\fill}
+{\small\color{muted}
+${righe.map((r) => `${r}\\par\\smallskip`).join('\n')}
+}
+\clearpage
+`;
+}
+
+const oggi = () => new Date().toLocaleDateString('it-IT', { dateStyle: 'long' });
 
 /** Slug unici per le Task Force (due gruppi con nomi simili non collidono). */
 function uniqueSlugs(groups) {
@@ -522,116 +456,113 @@ function uniqueSlugs(groups) {
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** Label dei workflow di tutto il libro. */
-function wfLabels(groups, slugs) {
-  const map = new Map();
-  for (const g of groups) for (const wf of workflowsOf(g.data)) map.set(`${g.id}/${wf.id}`, `wf:${slugs.get(g.id)}:${labelSlug(wf.id)}`);
-  return (groupId, wfId) => map.get(`${groupId}/${wfId}`) || null;
-}
-
-/** Registro degli agenti (appendice): nome con link alla scheda, workflow, origine. */
-function registryTex(ordered, ctx) {
+/** Registro degli agenti (appendice): chi, dove, da dove viene, chi l'ha ripreso. */
+function registryTex(ordered, slugs) {
   const rows = [];
   for (const g of ordered) {
     for (const a of items(g.data?.agents)) {
-      const lab = ctx.agentLabel(g.id, a.id);
-      const src = a.origine ? ctx.agentLabel(a.origine.groupId, a.origine.agentId) : null;
-      const wfs = usedIn(ordered, g.id, a.id).map(({ group, wf }) => `${tex(wf.nome || 'Workflow')}${group.id === g.id ? '' : ` (${tex(group.name)})`}`);
-      const extra = [
-        wfs.length ? `nei workflow: ${wfs.join(', ')}` : 'in nessun workflow',
-        a.origine ? `copiato da ${src ? `\\hyperref[${src}]{${tex(a.origine.nome || 'agente')}}` : tex(a.origine.nome || 'agente')} di ${tex(a.origine.groupName)}` : null,
-      ].filter(Boolean);
-      rows.push([
-        `\\hyperref[${lab}]{\\textbf{${tex(a.nome || '---')}}} \\newline{\\footnotesize\\itshape ${extra.join('; ')}}`,
-        tex(g.name), tex(MODELLI[a.modello] || '—'), a.socratico ? 'sì' : 'no', cellTex(a.ruolo),
-        `${filled(a.precond) ? tex(a.precond) : '\\dots'} $\\rightarrow$ ${filled(a.effetti) ? tex(a.effetti) : '\\dots'}`,
-      ]);
+      const lab = labelSlug(`agente:${slugs.get(g.id)}:${a.id}`);
+      const wfs = usedIn(ordered, g.id, a.id).map(({ group, wf }) => `${wf.nome || 'Workflow'}${group.id === g.id ? '' : ` (${group.name})`}`);
+      const da = a.origine ? `copiato da ${a.origine.nome || 'agente'} di ${a.origine.groupName}` : '';
+      const by = reusers(ordered, a.id);
+      rows.push([`\\hyperref[${lab}]{\\textbf{${tex(a.nome || '---')}}}${a.socratico ? ' \\newline{\\footnotesize socratico}' : ''}`, tex(g.name), cella(a.ruolo),
+        cella([wfs.length ? `Nei workflow: ${wfs.join(', ')}` : 'In nessun workflow', da, by.length ? `ripreso da ${by.join(', ')}` : ''].filter(Boolean).join('. '))]);
     }
   }
-  return longTable('P{3.2cm}P{1.9cm}P{1.2cm}P{0.8cm}LL', ['Agente', 'Task Force', 'Modello', 'Socr.', 'Ruolo', 'Precondizioni → effetti'], rows);
+  if (!rows.length) return '\\textit{Nessun agente.}\n';
+  const cols = [1.1, 1, 2.2, 1.9];
+  const spec = cols.map((w) => `>{\\raggedright\\arraybackslash\\hsize=${(w * cols.length / cols.reduce((x, y) => x + y)).toFixed(3)}\\hsize}X`).join('');
+  return ['{\\small\\renewcommand{\\arraystretch}{1.25}', `\\begin{xltabular}{\\linewidth}{@{}${spec}@{}}`, '\\arrayrulecolor{linea}\\toprule',
+    `\\rowcolor{blu50}${['Agente', 'Task Force', 'Ruolo', 'Dove e da dove'].map((h) => `\\textcolor{blu}{\\textbf{${h}}}`).join(' & ')} \\\\`,
+    '\\midrule\n\\endhead', '\\bottomrule\n\\endfoot', rows.map((r) => r.join(' & ') + ' \\\\').join('\n\\midrule[0.2pt]\n'), '\\end{xltabular}}\n'].join('\n');
+}
+
+/** Il logo dell'Università del Salento, per la copertina (se il file c'è). */
+let UNISALENTO;
+function unisalento() {
+  if (UNISALENTO === undefined) {
+    try { UNISALENTO = fs.readFileSync(new URL('./assets/unisalento.png', import.meta.url)); } catch { UNISALENTO = null; }
+  }
+  return UNISALENTO ? { 'img/unisalento.png': UNISALENTO } : {};
 }
 
 /**
- * Il libro come progetto: { 'main.tex', 'preambolo.tex', 'catalogo.tex', 'workflow.tex',
- * 'parti/NN-….tex', 'appendici.tex' }. Parte I: il catalogo di tutti gli agenti;
- * Parte II: i workflow; poi una parte per Task Force; in appendice registro e lezioni.
+ * Il libro come progetto: { 'main.tex', 'preambolo.tex', 'capitoli/NN-….tex', 'appendici.tex', 'img/unisalento.png' }.
+ * Una parte per settore, un capitolo per Task Force; in appendice il registro degli agenti e i prompt.
  */
 export function bookProject(groups, { titolo = 'Agenti al Lavoro', sottotitolo = "Libro dei casi d'uso" } = {}) {
-  const ordered = bookOrder(groups).flatMap((x) => x.groups);
+  const bySettore = bookOrder(groups);
+  const ordered = bySettore.flatMap((x) => x.groups);
   const slugs = uniqueSlugs(ordered);
-  const ctx = { agentLabel: agentLabels(ordered, slugs), wfLabel: wfLabels(ordered, slugs), groups: ordered, catalog: buildCatalog(ordered) };
-  const files = { 'preambolo.tex': PREAMBLE };
+  const files = { 'preambolo.tex': `${PREAMBLE}${logoTex()}\n`, ...unisalento() };
 
-  // Parte I · Catalogo degli agenti
-  const catalogo = ['\\part{Catalogo degli agenti}\\label{part:catalogo}',
-    'Tutti gli agenti progettati nel corso, raggruppati per Task Force. Ogni scheda dice in quali workflow l\'agente è usato, anche da altre Task Force che lo prendono dal catalogo.\n'];
-  for (const g of ordered) {
-    const list = items(g.data?.agents);
-    if (!list.length) continue;
-    catalogo.push(`\\chapter{Gli agenti di \\guillemotleft{}${tex(g.name)}\\guillemotright{}}`);
-    list.forEach((a) => catalogo.push(agentSectionTex(a, g, ctx, { slug: slugs.get(g.id) })));
+  const inputs = [];
+  let n = 0;
+  for (const { settore, groups: gs } of bySettore) {
+    inputs.push(`\\part{${tex(settore)}}`);
+    for (const g of gs) {
+      n += 1;
+      const name = `capitoli/${pad(n)}-${slugs.get(g.id)}.tex`;
+      files[name] = groupToLatex(g, { slug: slugs.get(g.id), allGroups: ordered, inBook: true });
+      inputs.push(`\\input{${name.replace(/\.tex$/, '')}}`);
+    }
   }
-  files['catalogo.tex'] = catalogo.join('\n');
 
-  // Parte II · I workflow
-  const wfPart = ['\\part{I workflow}\\label{part:workflow}',
-    'Come gli agenti sono composti in grafi. Ogni freccia dice che gli effetti di un nodo coprono le precondizioni del successivo; le frecce tratteggiate tornano indietro; i nodi tratteggiati sono agenti presi dal catalogo di un\'altra Task Force.\n'];
-  for (const g of ordered) for (const wf of workflowsOf(g.data)) wfPart.push(workflowTex(wf, g, ctx, { withGroup: true }));
-  if (wfPart.length === 2) wfPart.push('\\chapter*{Nessun workflow}');
-  files['workflow.tex'] = wfPart.join('\n');
-
-  // Le Task Force
-  const inputs = ['\\input{catalogo}', '\\input{workflow}'];
-  ordered.forEach((g, i) => {
-    const name = `parti/${pad(i + 1)}-${slugs.get(g.id)}.tex`;
-    files[name] = groupToLatex(g, { slug: slugs.get(g.id), agentLabel: ctx.agentLabel, wfLabel: ctx.wfLabel, allGroups: ordered, inBook: true });
-    inputs.push(`\\input{${name.replace(/\.tex$/, '')}}`);
-  });
-
-  const settori = bookOrder(groups).map(({ settore, groups: gs }) => `\\item[${tex(settore)}] ${gs.map((g) => `Parte~\\ref{part:${slugs.get(g.id)}}: ${tex(filled(g.data?.titolo) ? g.data.titolo.trim() : g.name)} \\textit{(${tex(g.name)})}`).join(' \\newline\n')}`);
-  const lezioni = ordered.map((g) => {
-    const c = g.data?.competenze || {};
-    return [`\\section{${tex(g.name)}}`, campo('Lezioni', c.lezioni), campo('Raccomandazione per un formatore', c.raccomandazione), campo('Cosa non automatizzeremmo', c.nonauto)].join('\n');
-  }).join('\n');
-
+  const prompts = ordered.map((g) => promptTex(capitolo(g, { groups: ordered, inBook: true, slug: slugs.get(g.id) }), { slug: slugs.get(g.id), heading: 'section', label: `app:prompt:${slugs.get(g.id)}` })).join('\n');
   files['appendici.tex'] = [
-    '\\part*{Appendici}\\addcontentsline{toc}{part}{Appendici}',
     '\\appendix',
     '\\chapter{Registro degli agenti}\\label{app:registro}',
-    `Tutti gli agenti in una tabella. Il nome rimanda alla scheda nel catalogo.\n`,
-    registryTex(ordered, ctx),
-    '\\chapter{Lezioni apprese}\\label{app:lezioni}',
-    lezioni || '\\textit{Nessuna Task Force.}',
+    'Tutti gli agenti del libro in una tabella: dove lavorano, da dove vengono e chi li ha ripresi. Il nome rimanda al prompt completo.\n',
+    registryTex(ordered, slugs),
+    '\\chapter{I prompt degli agenti}\\label{app:prompt}',
+    'I prompt nella versione finale, con le versioni precedenti e il motivo di ogni cambiamento. Nei capitoli c\'è la storia; qui il testo esatto, per chi vuole riprovarli.\n',
+    prompts || '\\textit{Nessuna Task Force.}',
   ].join('\n');
 
-  const nAgents = ordered.reduce((n, g) => n + items(g.data?.agents).length, 0);
-  const nWf = ordered.reduce((n, g) => n + workflowsOf(g.data).length, 0);
-  files['main.tex'] = String.raw`% Libro "Agenti al Lavoro" — progetto LaTeX generato da AIM-PRO Lab.
+  const nAgents = ordered.reduce((k, g) => k + items(g.data?.agents).length, 0);
+  const nWf = ordered.reduce((k, g) => k + workflowsOf(g.data).length, 0);
+  const elencoCap = bySettore.map(({ settore, groups: gs }) => `\\item[${tex(settore)}] ${gs.map((g) => `Capitolo~\\ref{cap:${slugs.get(g.id)}}: ${tex(filled(g.data?.titolo) ? g.data.titolo.trim() : g.name)} \\textit{(${tex(g.name)})}`).join(' \\newline\n')}`);
+  const sezioni = SEZIONI.map((s, i) => `  \\item \\textbf{${tex(s.titolo)}} \\textcolor{muted}{(${tex(s.da)})}`).join('\n');
+
+  files['main.tex'] = String.raw`% Libro "Agenti al Lavoro" — progetto LaTeX generato da AIM-PRO Lab, nello stile di AIM-PRO.
 % Su Overleaf: New Project → Upload Project → questo .zip. Compilatore: pdfLaTeX (predefinito).
-% catalogo.tex = Parte I (agenti), workflow.tex = Parte II, parti/ = una parte per Task Force.
-% Label disponibili: part:catalogo, part:workflow, part:<task-force>, cap:<task-force>:<capitolo>,
-% agente:<task-force>:<id>, wf:<task-force>:<id>, persona:<task-force>:<id>, app:registro, app:lezioni.
-\documentclass[11pt,a4paper,openany]{book}
+% capitoli/ = un capitolo per Task Force; appendici.tex = registro degli agenti e prompt.
+% Label: cap:<task-force>, sec:<task-force>:<sezione>, wf-<task-force>-<id>, agente-<task-force>-<id>, app:registro, app:prompt.
+\documentclass[11pt,a4paper,openany,oneside]{book}
 \input{preambolo}
-${docTitle(titolo, sottotitolo)}
+\title{${tex(titolo)}}
+\author{${tex(CORSO)}}
+\date{${tex(oggi())}}
 
 \begin{document}
 \frontmatter
-\maketitle
-\tableofcontents
+${copertina({ titolo, sottotitolo, riga: `${ordered.length} progetti \u00b7 ${nAgents} agenti \u00b7 ${nWf} workflow` })}
+${colophon([
+    `\\textbf{\\color{inchiostro}${tex(titolo)}} \\textperiodcentered{} ${tex(sottotitolo)}`,
+    `${tex(CORSO)}, ${tex(UNIVERSITA)}.`,
+    `Realizzato con AIM-PRO Lab nell'ambito del progetto ${tex(PROGETTO)}.`,
+    `I capitoli sono scritti dalle Task Force del corso: i testi, le scelte e gli errori sono loro. Il testo di raccordo e l'impaginazione sono generati dai dati del lavoro.`,
+    tex(oggi()),
+  ])}
+\chapter*{Come leggere questo libro}
+\markboth{Come leggere questo libro}{}
+Questo libro raccoglie i progetti del \textbf{${tex(CORSO)}}: ${ordered.length} Task Force, ${nAgents} agenti, ${nWf} workflow.
+Ogni gruppo è partito da un problema vero del proprio lavoro e ha progettato, in due giorni, una piccola squadra di agenti AI
+con le persone al centro: chi la usa, chi ne subisce gli effetti, chi la controlla. Poi l'ha costruita, l'ha messa alla prova e ne ha discusso i limiti.
 
-\chapter{Come leggere questo libro}
-Il libro raccoglie il lavoro di ${ordered.length} Task Force del corso: ${nAgents} agenti e ${nWf} workflow.
-La Parte~\ref{part:catalogo} è il catalogo di tutti gli agenti, con prompt e versioni.
-La Parte~\ref{part:workflow} mostra come gli agenti sono composti in workflow, anche tra Task Force diverse.
-Seguono le parti delle Task Force, con gli stessi capitoli del percorso (${SECTIONS.map((s) => tex(s.titolo)).join(', ')}):
-per agenti e workflow rimandano alle prime due parti.
-In appendice trovate il registro di tutti gli agenti e le lezioni apprese.
+Ogni capitolo racconta un progetto, sempre con le stesse sei sezioni:
+\begin{enumerate}
+${sezioni}
+\end{enumerate}
+In apertura di ogni capitolo trovate il progetto \textit{in due frasi} e \textit{in numeri}. In appendice ci sono il registro di tutti gli agenti
+(Appendice~\ref{app:registro}) e i loro prompt completi, con le versioni (Appendice~\ref{app:prompt}).
 
-\section*{Le Task Force, per settore}
-\begin{description}[style=nextline,leftmargin=1em,labelindent=0pt]
-${settori.join('\n') || '\\item[---] Nessuna Task Force.'}
+\section*{I progetti, per settore}
+\begin{description}[style=nextline,leftmargin=1em,labelindent=0pt,font=\color{blu}\bfseries]
+${elencoCap.join('\n') || '\\item[---] Nessuna Task Force.'}
 \end{description}
+
+\tableofcontents
 
 \mainmatter
 ${inputs.join('\n')}
@@ -642,40 +573,40 @@ ${inputs.join('\n')}
   return files;
 }
 
-/**
- * La parte di una sola Task Force come progetto autonomo: i capitoli 5–7 contengono
- * schede, prompt e workflow. allGroups serve a dare un nome agli agenti presi dal catalogo.
- */
+/** Il capitolo di una sola Task Force come progetto autonomo, con copertina e prompt in fondo. */
 export function groupProject(group, allGroups = [group]) {
   const slug = labelSlug(group.name);
   const titolo = filled(group.data?.titolo) ? group.data.titolo.trim() : group.name;
-  const own = (gid, aid) => (gid === group.id && group.data?.agents?.[aid] && !group.data.agents[aid].deleted ? `agente:${slug}:${labelSlug(aid)}` : null);
+  const all = allGroups.some((g) => g.id === group.id) ? allGroups : [group, ...allGroups];
   return {
-    'preambolo.tex': PREAMBLE,
-    [`parti/${slug}.tex`]: groupToLatex(group, { slug, agentLabel: own, allGroups: allGroups.some((g) => g.id === group.id) ? allGroups : [group, ...allGroups] }),
-    'main.tex': String.raw`% Parte di una Task Force (12 capitoli) — generata da AIM-PRO Lab.
+    'preambolo.tex': `${PREAMBLE}${logoTex()}\n`,
+    ...unisalento(),
+    [`capitoli/${slug}.tex`]: groupToLatex(group, { slug, allGroups: all }),
+    'main.tex': String.raw`% Capitolo di una Task Force — generato da AIM-PRO Lab, nello stile di AIM-PRO.
 % Su Overleaf: New Project → Upload Project → questo .zip. Compilatore: pdfLaTeX (predefinito).
-\documentclass[11pt,a4paper,openany]{book}
+\documentclass[11pt,a4paper,openany,oneside]{book}
 \input{preambolo}
-${docTitle(titolo, `Task Force ${group.name}`)}
+\title{${tex(titolo)}}
+\author{Task Force ${tex(group.name)}}
+\date{${tex(oggi())}}
 
 \begin{document}
 \frontmatter
-\maketitle
-\tableofcontents
+${copertina({ titolo, sottotitolo: `Task Force ${group.name}`, riga: filled(group.data?.membri) ? group.data.membri.trim() : '' })}
 \mainmatter
-\input{parti/${slug}}
+\input{capitoli/${slug}}
 \end{document}
 `,
   };
 }
 
 /**
- * Un progetto in un solo file .tex (preambolo e parti incorporati), comodo per
- * "Apri in Overleaf" o per incollarlo in un progetto esistente.
+ * Un progetto in un solo file .tex (preambolo e capitoli incorporati), comodo per
+ * "Apri in Overleaf" o per incollarlo in un progetto esistente. Le immagini restano
+ * fuori: la copertina mostra il nome dell'università al posto del logo.
  */
 export function singleFile(files) {
-  const read = (name) => files[name] ?? files[`${name}.tex`] ?? '';
+  const read = (name) => { const v = files[name] ?? files[`${name}.tex`]; return typeof v === 'string' ? v : ''; };
   return files['main.tex']
     .replace('\\input{preambolo}', () => read('preambolo.tex'))
     .replace(/\\input\{([^}]+)\}/g, (m, name) => (name === 'preambolo' ? m : read(`${name}.tex`)));

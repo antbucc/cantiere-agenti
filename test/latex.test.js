@@ -10,7 +10,7 @@ import { tex, texBlock, verbText, labelSlug, groupToLatex, bookProject, groupPro
 import { makeZip, crc32 } from '../server/zip.js';
 import { pdfAvailable, compilePdf } from '../server/pdf.js';
 import { exampleDoc } from '../scripts/seed.js';
-import { reuseAgent } from '../public/js/model.js';
+import { SEZIONI, CORSO } from '../server/narrativa.js';
 
 const esempio = { id: 'esempio', name: 'Esempio · Onboarding', data: exampleDoc };
 
@@ -33,41 +33,44 @@ test('verbText: il prompt resta letterale ma sicuro', () => {
   assert.equal(verbText('fine\n\\end{Verbatim}\nresto 😀'), 'fine\n\\end {Verbatim}\nresto ?');
 });
 
-test('una Task Force è una \\part con 12 capitoli e le label; da sola contiene schede e diagrammi', () => {
+test('una Task Force è un capitolo in sei sezioni, con le label; da sola ha i prompt in fondo', () => {
   const t = groupToLatex(esempio, { slug: 'esempio' });
-  assert.match(t, /\\part\[Il primo mese senza panico\]/);
-  assert.match(t, /\\label\{part:esempio\}/);
-  assert.equal([...t.matchAll(/\\chapter\{/g)].length, 12);
-  for (const k of ['scenario', 'personas', 'stories', 'mockup', 'agents', 'prompt', 'workflow', 'prototipo', 'tests', 'analisi', 'etica', 'competenze']) {
-    assert.match(t, new RegExp(`\\\\label\\{cap:esempio:${k}\\}`));
-  }
-  assert.match(t, /\\begin\{Verbatim\}\[[^\]]*breaklines[^\]]*\]\nSei lo Smistatore dello studio\./);
+  assert.match(t, /\\chapter\{Il primo mese senza panico\}\\label\{cap:esempio\}/);
+  assert.match(t, /\\capinfo\{Task Force Esempio \\textperiodcentered\{\} Onboarding/);
+  assert.match(t, /\\begin\{induefrasi\}/);
+  assert.equal([...t.matchAll(/\\section\{/g)].length, SEZIONI.length);
+  for (const s of SEZIONI) assert.match(t, new RegExp(`\\\\label\\{sec:esempio:${s.key}\\}`));
+  assert.match(t, /\\begin\{persona\}/);
+  assert.match(t, /\\begin\{schermata\}\{Prima\}/);
+  assert.match(t, /\\begin\{xltabular\}/);
   assert.match(t, /\\begin\{tikzpicture\}/);
   assert.match(t, /\\node\[nodo, tipo-umano\] \(n\d+\) at \([\d.-]+,[\d.-]+\) \{\\textbf\{Tutor\}/);
   assert.match(t, /node\[etichetta-freccia\] \{procedura\}/);
-  assert.match(t, /\\colorbox\{giallo!45\}\{\\textbf\{Tutor\}\} --- È informato/);
-  assert.match(t, /\\item\[\\textcolor\{verde\}\{\\checkmark\}\] Ogni passo riceve ciò che gli serve/);
+  assert.match(t, /\\fill\[verde, rounded corners=2pt\]/, 'le barre dei test');
+  assert.match(t, /\\section\*\{I prompt degli agenti\}\\label\{prompt-esempio\}/);
+  assert.match(t, /\\begin\{Verbatim\}\[[^\]]*breaklines[^\]]*\]\nSei lo Smistatore dello studio\./);
 });
 
-test('il libro: catalogo, workflow, Task Force, appendici; rimandi tra schede e workflow', async () => {
+test('il libro: copertina con corso e loghi, una parte per settore, capitoli, appendici', async () => {
   const { EXAMPLES } = await import('../scripts/seed.js');
   const gs = EXAMPLES.map(({ id, name, data }) => ({ id, name, data }));
-  const files = bookProject([gs[1], gs[0]]);
-  assert.deepEqual(Object.keys(files).sort(), ['appendici.tex', 'catalogo.tex', 'main.tex', 'parti/01-esempio-onboarding.tex', 'parti/02-esempio-orientamento.tex', 'preambolo.tex', 'workflow.tex']);
-  assert.match(files['main.tex'], /\\input\{catalogo\}\n\\input\{workflow\}\n\\input\{parti\/01-esempio-onboarding\}\n\\input\{parti\/02-esempio-orientamento\}/);
-  assert.match(files['catalogo.tex'], /\\part\{Catalogo degli agenti\}\\label\{part:catalogo\}/);
-  assert.match(files['catalogo.tex'], /\\section\{Smistatore\}\\label\{agente:esempio-onboarding:a-smist\}/);
-  assert.match(files['catalogo.tex'], /Nei workflow: \\hyperref\[wf:esempio-onboarding:w-onb\]\{Domande dei nuovi assunti\}, \\hyperref\[wf:esempio-orientamento:w-registro\]\{Registro settimanale delle domande \(Esempio \\textperiodcentered\{\} Orientamento\)\}/);
-  assert.match(files['workflow.tex'], /\\part\{I workflow\}\\label\{part:workflow\}/);
-  assert.match(files['workflow.tex'], /\\chapter\{Registro settimanale delle domande \\textperiodcentered\{\} Esempio \\textperiodcentered\{\} Orientamento\}\\label\{wf:esempio-orientamento:w-registro\}/);
-  // l'agente preso dal catalogo: nodo tratteggiato e rimando alla scheda originale
-  assert.match(files['workflow.tex'], /\\node\[nodo, tipo-agente, esterno\]/);
-  assert.match(files['workflow.tex'], /\\item \\textbf\{\\hyperref\[agente:esempio-onboarding:a-reg\]\{Registratore\}\} \\textit\{\(dal catalogo/);
-  assert.match(files['workflow.tex'], /\\draw\[freccia, dashed\] \(n\d+\.north\) to\[out=90, in=90/, 'freccia di ritorno del critico');
-  assert.match(files['parti/02-esempio-orientamento.tex'], /Le schede complete, con prompt e versioni, sono nella Parte~\\ref\{part:catalogo\}/);
-  assert.doesNotMatch(files['parti/02-esempio-orientamento.tex'], /tikzpicture/);
-  assert.match(files['appendici.tex'], /\\appendix/);
-  assert.match(files['appendici.tex'], /\\hyperref\[agente:esempio-onboarding:a-smist\]\{\\textbf\{Smistatore\}\}/);
+  const ori = gs.find((g) => g.id === 'esempio-orientamento');
+  const files = bookProject([ori, ...gs.filter((g) => g !== ori)]);
+  assert.deepEqual(Object.keys(files).sort(), ['appendici.tex', 'capitoli/01-esempio-onboarding.tex', 'capitoli/02-esempio-segnalazioni.tex', 'capitoli/03-esempio-orientamento.tex', 'img/unisalento.png', 'main.tex', 'preambolo.tex']);
+  assert.ok(Buffer.isBuffer(files['img/unisalento.png']));
+  const main = files['main.tex'];
+  assert.ok(main.includes(CORSO));
+  assert.match(main, /\\logoaimpro\[white\]/);
+  assert.match(main, /\\includegraphics\[height=[^\]]+\]\{img\/unisalento\.png\}/);
+  assert.match(main, /\\part\{Amministrazione e servizi\}\n\\input\{capitoli\/01-esempio-onboarding\}\n\\input\{capitoli\/02-esempio-segnalazioni\}\n\\part\{Formazione e scuola\}\n\\input\{capitoli\/03-esempio-orientamento\}/);
+  assert.match(files['preambolo.tex'], /\\newcommand\{\\logoaimpro\}/);
+  // nel libro i prompt vanno in appendice, con un rimando dal capitolo
+  assert.doesNotMatch(files['capitoli/01-esempio-onboarding.tex'], /I prompt degli agenti\}/);
+  assert.match(files['capitoli/01-esempio-onboarding.tex'], /\\hyperref\[app-prompt-esempio-onboarding\]/);
+  assert.match(files['appendici.tex'], /\\appendix\n\\chapter\{Registro degli agenti\}/);
+  assert.match(files['appendici.tex'], /\\section\{Esempio \\textperiodcentered\{\} Onboarding\}\\label\{app-prompt-esempio-onboarding\}/);
+  // l'agente preso dal catalogo: nodo tratteggiato nel workflow di chi lo usa
+  assert.match(files['capitoli/03-esempio-orientamento.tex'], /\\node\[nodo, tipo-agente, esterno\]/);
   const one = singleFile(files);
   assert.doesNotMatch(one, /\\input\{/);
   assert.match(one, /\\documentclass/);
@@ -77,7 +80,7 @@ test('nomi di Task Force simili non producono label duplicate', () => {
   const a = { id: 'a', name: 'Alfa!', data: {} };
   const b = { id: 'b', name: 'Alfa?', data: {} };
   const files = bookProject([a, b]);
-  assert.ok(files['parti/02-alfa-2.tex']);
+  assert.ok(files['capitoli/02-alfa-2.tex']);
   assert.equal(labelSlug('Le Sentinelle & Co_#1'), 'le-sentinelle-co-1');
 });
 
@@ -96,7 +99,7 @@ test('zip valido (verificato con unzip, se presente)', (t) => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('il libro con i due esempi compila in PDF', { skip: !pdfAvailable() && 'LaTeX non installato', timeout: 240000 }, async () => {
+test('il libro con gli esempi compila in PDF', { skip: !pdfAvailable() && 'LaTeX non installato', timeout: 240000 }, async () => {
   const { EXAMPLES } = await import('../scripts/seed.js');
   const pdf = await compilePdf(bookProject(EXAMPLES.map(({ id, name, data }) => ({ id, name, data }))));
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
