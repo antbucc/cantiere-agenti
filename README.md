@@ -383,7 +383,18 @@ AIM-PRO Lab a partire dai Capitoli 5–7 (agenti, prompt, grafo). Si rigenera da
   qualunque computer, anche senza internet (in simulazione). Per far rispondere un modello si sceglie in alto **Ollama**
   (sul computer, avviato con `OLLAMA_ORIGINS=*`) o **Claude** (incollando una chiave API, che resta nella pagina).
 
-L'app mostra il **grafo che si accende** passo per passo: si scrive il caso, ogni agente risponde con il **suo prompt**
+L'app ha due viste, da scegliere in alto:
+
+- **📱 App** (quella che si apre): l'app come la vede chi la usa. A sinistra lo **schermo della persona** (la prima persona
+  «utente» del Capitolo 2) con la sua conversazione e, sotto, la frase del **mockup** che vale in quel momento (Prima,
+  Durante, Dopo). Al centro le **scrivanie** delle persone nel ciclo, dove arriva il lavoro da leggere, approvare o
+  decidere. A destra, **dietro le quinte**, il grafo e i passi degli agenti. Le domande di un **agente socratico** arrivano
+  davvero alla persona, che risponde dal telefono: la risposta prosegue nel workflow. Chi **approva** vede il testo che
+  partirà e può correggerlo. Alla persona arriva l'ultimo testo di un agente che non è socratico né critico (un critico
+  ha una freccia di ritorno), oppure il testo corretto o la decisione di un umano.
+- **🔍 Dietro le quinte**: solo il grafo e i passi, come strumento di lavoro.
+
+Dietro le quinte si vede il **grafo che si accende** passo per passo: si scrive il caso, ogni agente risponde con il **suo prompt**
 (si vede cosa riceve e cosa risponde), i **router** scelgono un'uscita (la sceglie il modello, o il gruppo con un pulsante),
 il **critico** può rimandare indietro (al massimo 3 volte), le **persone nel ciclo** si fermano e chiedono un pulsante
 («Ho letto», «✓ Approvo / ✗ Non approvo», «Decidi»). Alla fine: passi, chiamate al modello e il **registro**, che si

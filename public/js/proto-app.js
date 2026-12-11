@@ -97,6 +97,53 @@ const STILE = `
 .pa-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: .9rem; margin: 6px 0; }
 .pa-stats b { font-size: 1.2rem; display: block; }
 @media (prefers-reduced-motion: reduce) { .pa-n.on, .pa-wait i { animation: none; } }
+.pa-seg { display: inline-flex; }
+.pa-seg .pa-btn { border-radius: 0; }
+.pa-seg .pa-btn:first-child { border-radius: 10px 0 0 10px; }
+.pa-seg .pa-btn:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
+.pa-seg .pa-btn[aria-pressed="true"] { background: var(--pa-primario); border-color: var(--pa-primario); color: var(--pa-primario-ink); }
+.pa-back { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pa:not(.vista-app) .pa-col { display: none; }
+.pa.vista-app .pa-body { display: grid; grid-template-columns: minmax(300px, 380px) minmax(240px, 1fr) minmax(320px, 1.25fr); }
+.pa.vista-app .pa-back { border-left: 1px solid var(--pa-linea); }
+.pa.vista-app .pa-graph { max-height: 32vh; padding: 10px; }
+.pa.vista-app .pa-run { padding: 12px; }
+.pa-col { min-height: 0; overflow-y: auto; padding: 14px; }
+.pa-col-desks { border-left: 1px solid var(--pa-linea); background: var(--pa-carta-2); }
+.pa-col-title { margin: 0 0 10px; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--pa-muted); }
+.pa-back-title { margin: 0; padding: 10px 14px 0; background: var(--pa-carta); }
+.pa-phone { max-width: 360px; margin: 0 auto; height: min(620px, 72vh); min-height: 420px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--pa-carta); border: 9px solid #1f1d33; border-radius: 32px; box-shadow: 0 12px 30px #0002; }
+.pa-phone-top { padding: 12px 16px 10px; background: var(--pa-primario); color: var(--pa-primario-ink); }
+.pa-phone-top b { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pa-phone-top small { font-size: .72rem; opacity: .9; }
+.pa-chat { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--pa-sfondo); }
+.pa-msg { max-width: 88%; padding: 8px 11px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
+.pa-msg.me { align-self: flex-end; background: var(--pa-primario); color: var(--pa-primario-ink); border-bottom-right-radius: 4px; }
+.pa-msg.ai { align-self: flex-start; background: var(--pa-carta); border: 1px solid var(--pa-linea); border-bottom-left-radius: 4px; }
+.pa-msg.sys { align-self: center; max-width: 100%; padding: 2px 6px; color: var(--pa-muted); font-size: .76rem; text-align: center; }
+.pa-msg .who { display: block; margin-bottom: 3px; font-size: .66rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pa-primario); }
+.pa-compose { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--pa-linea); background: var(--pa-carta); }
+.pa-compose[hidden] { display: none; }
+.pa-compose textarea { width: 100%; min-height: 62px; max-height: 160px; resize: vertical; border: 1px solid var(--pa-linea); border-radius: 12px; padding: 7px 9px; background: var(--pa-carta); font-size: .88rem; }
+.pa-compose textarea:focus { outline: 2px solid var(--pa-primario); outline-offset: 1px; }
+.pa-compose .pa-actions { margin: 0; justify-content: flex-end; }
+.pa-status { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 6px 14px; border-top: 1px solid var(--pa-linea); background: var(--pa-carta-2); color: var(--pa-muted); font-size: .76rem; }
+.pa-mock { max-width: 360px; margin: 10px auto 0; padding: 7px 10px; border: 1px dashed var(--pa-linea); border-radius: 10px; color: var(--pa-muted); font-size: .78rem; }
+.pa-mock[hidden] { display: none; }
+.pa-mock b { color: var(--pa-ink); }
+.pa-desk { margin-bottom: 10px; transition: box-shadow .3s; }
+.pa-desk.attiva { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pa-giallo) 60%, transparent); }
+.pa-vuoto { margin: 4px 0 0; color: var(--pa-muted); font-size: .85rem; }
+.pa-badge { padding: 1px 7px; border-radius: 99px; background: var(--pa-rosso); color: #fff; font-size: .7rem; font-weight: 700; }
+.pa-storia { margin: 6px 0 0; padding-left: 20px; color: var(--pa-muted); font-size: .8rem; }
+.pa-storia[hidden] { display: none; }
+.pa-field-label { margin: 8px 0 0; font-size: .76rem; font-weight: 700; color: var(--pa-muted); }
+@media (max-width: 1000px) {
+  .pa.vista-app .pa-body { display: block; overflow-y: auto; }
+  .pa.vista-app .pa-col, .pa.vista-app .pa-scroll { overflow: visible; }
+  .pa.vista-app .pa-back { border-left: 0; border-top: 1px solid var(--pa-linea); }
+}
 `;
 
 // ---------------------------------------------------------------------------
@@ -110,10 +157,14 @@ const etichetta = (f, NODI) => f.condizione || `${f.ritorno ? 'torna a ' : 'avan
 
 /**
  * Esegue il workflow. `io` collega il motore al mondo:
- *   input(nodo) → testo · agente(nodo, agente, messaggio) → testo · umano(nodo, arriva) → { testo, approvato, nota }
+ *   input(nodo) → testo · agente(nodo, agente, messaggio) → testo
+ *   umano(nodo, arriva, bozza) → { testo, approvato, nota }  (approva: `testo` è la bozza corretta, se cambiata)
  *   scegli(nodo, etichette, risultato) → indice · modello({ tipo, agente, sistema, messaggio, temperatura }) → testo (o null)
- *   entra(key), ritorno(freccia), uscita(nodo, finale, percorso), frecce(scelte)  (facoltativi, per l'interfaccia)
- * Restituisce { registro (Markdown), passi, chiamate, percorso, finale }.
+ *   entra(key), ritorno(freccia), uscita(nodo, finale, percorso, perPersona), frecce(scelte)  (facoltativi, per l'interfaccia)
+ *   chiediAllaPersona(nodo, domanda) → risposta  (facoltativo: la domanda di un agente socratico arriva davvero alla persona)
+ * `perPersona` è ciò che la persona riceve: l'ultimo testo di un agente che non è socratico né critico
+ * (un critico ha una freccia di ritorno), oppure il testo corretto o la decisione di un umano.
+ * Restituisce { registro (Markdown), passi, chiamate, percorso, finale, perPersona }.
  */
 export async function runWorkflow(D, io) {
   const NODI = Object.fromEntries(D.nodi.map((n) => [n.key, n]));
@@ -127,6 +178,8 @@ export async function runWorkflow(D, io) {
   let chiamate = 0;
   let modelloUsato = null;
   let finale = '';
+  let perPersona = '';
+  const critici = new Set(FRECCE.filter((f) => f.ritorno).map((f) => f.da));
   const annota = (titolo, testo) => righe.push(`### ${titolo}\n\n${String(testo || '').trim() || '(vuoto)'}\n`);
   const entrate = (k) => FRECCE.filter((f) => f.a === k && f.da in prodotto && NODI[f.da].tipo !== 'ingresso')
     .map((f) => `[${NODI[f.da].nome}]\n${prodotto[f.da]}`);
@@ -199,21 +252,32 @@ export async function runWorkflow(D, io) {
       risposta = risposta ?? await io.agente(n, ag, messaggio);
       io.risposta?.(n, risposta, messaggio);
       prodotto[k] = risposta;
-      annota(`Agente · ${n.nome}`, `**Riceve**\n\n${messaggio}\n\n**Risponde**\n\n${risposta}`);
+      let dallaPersona = '';
+      if (ag?.socratico && io.chiediAllaPersona) {
+        const r = String(await io.chiediAllaPersona(n, risposta) ?? '').trim() || '(nessuna risposta)';
+        dallaPersona = `\n\n**Risponde la persona**\n\n${r}`;
+        prodotto[k] = `${risposta}\n\nRisposta della persona: ${r}`;
+      } else if (!ag?.socratico && !critici.has(k)) {
+        perPersona = risposta;
+      }
+      annota(`Agente · ${n.nome}`, `**Riceve**\n\n${messaggio}\n\n**Risponde**\n\n${risposta}${dallaPersona}`);
     } else if (n.tipo === 'umano') {
       const arriva = entrate(k).join('\n\n') || prodotto._input || '';
       const livello = n.livello || 'approva';
-      const r = await io.umano(n, arriva);
+      const r = await io.umano(n, arriva, perPersona);
       approvato = r.approvato !== false;
       if (livello === 'informato') {
         prodotto[k] = `Informata/o: ${n.nome}`;
         annota(`Umano · ${n.nome} (informato)`, arriva);
       } else if (livello === 'decide') {
         prodotto[k] = `Decisione di ${n.nome}: ${r.testo || '(nessuna)'}`;
+        if (r.testo) perPersona = prodotto[k];
         annota(`Umano · ${n.nome} (decide)`, `**Arriva**\n\n${arriva}\n\n**Decisione**\n\n${r.testo || ''}`);
       } else {
-        prodotto[k] = approvato ? `Approvato da ${n.nome}` : `Non approvato da ${n.nome}${r.nota ? `: ${r.nota}` : ''}`;
-        annota(`Umano · ${n.nome} (approva)`, `**Arriva**\n\n${arriva}\n\n**Esito:** ${approvato ? 'approvato' : `NON approvato${r.nota ? `: ${r.nota}` : ''}`}`);
+        const corretto = approvato && r.testo && r.testo.trim() !== perPersona.trim() ? r.testo.trim() : '';
+        if (corretto) perPersona = corretto;
+        prodotto[k] = approvato ? `Approvato da ${n.nome}${corretto ? `, con correzioni:\n${corretto}` : ''}` : `Non approvato da ${n.nome}${r.nota ? `: ${r.nota}` : ''}`;
+        annota(`Umano · ${n.nome} (approva)`, `**Arriva**\n\n${arriva}\n\n**Esito:** ${approvato ? 'approvato' : `NON approvato${r.nota ? `: ${r.nota}` : ''}`}${corretto ? `\n\n**Testo corretto**\n\n${corretto}` : ''}`);
       }
     } else {
       // uscita: l'ultimo testo di ogni passo, nell'ordine in cui sono stati eseguiti
@@ -223,7 +287,7 @@ export async function runWorkflow(D, io) {
         if (key && key in prodotto && !visti.includes(key)) visti.push(key);
       }
       finale = visti.map((x) => `[${NODI[x].nome}]\n${prodotto[x]}`).join('\n\n') || prodotto._input || '';
-      io.uscita?.(n, finale, [...percorso]);
+      io.uscita?.(n, finale, [...percorso], perPersona);
       annota(`Uscita · ${n.nome}`, `${finale}\n\nPercorso: ${percorso.join(' -> ')}`);
       continue;
     }
@@ -244,7 +308,7 @@ export async function runWorkflow(D, io) {
     `- Modalità: ${modelloUsato ? `modello ${modelloUsato}` : 'simulazione'}`,
     `- Passi eseguiti: ${passi}`,
     `- Chiamate al modello: ${chiamate}`, ''];
-  return { registro: `${testa.join('\n')}\n${righe.join('\n')}`, passi, chiamate, percorso, finale, modello: modelloUsato };
+  return { registro: `${testa.join('\n')}\n${righe.join('\n')}`, passi, chiamate, percorso, finale, perPersona, modello: modelloUsato };
 }
 
 // ---------------------------------------------------------------------------
@@ -347,6 +411,8 @@ function graphView(D) {
  * @param opts.autonomo   true nel file .html: mostra le impostazioni per Ollama e Claude
  * @param opts.alRegistro facoltativo: (registro, modalità) → void («Inserisci nel Capitolo 8»)
  * @param opts.caso       facoltativo: il testo con cui si apre l'ingresso (es. il caso della demo del pitch)
+ * @param opts.vista      'app' (predefinita: lo schermo della persona, le scrivanie degli umani, il grafo dietro le quinte)
+ *                        oppure 'quinte' (solo il grafo e i passi, come nel Capitolo 8)
  * D.scena (persona, frase, problema) e D.casi ([{ etichetta, testo }]) sono facoltativi: mostrano lo scenario e i casi pronti
  */
 export function mountProtoApp(root, D, opts = {}) {
@@ -358,6 +424,7 @@ export function mountProtoApp(root, D, opts = {}) {
     : (opts.modelli || []);
   let modo = opts.modo && modelli.some((m) => m.id === opts.modo) ? opts.modo : 'simulazione';
   let corsa = 0;
+  let vista = opts.vista === 'quinte' ? 'quinte' : 'app';
 
   const select = el('select', { 'aria-label': 'Chi scrive le risposte degli agenti', onchange: () => { modo = select.value; aggiornaSet(); } },
     el('option', { value: 'simulazione' }, 'Simulazione: le risposte le scrivete voi'),
@@ -381,16 +448,30 @@ export function mountProtoApp(root, D, opts = {}) {
 
   const graphBox = el('section', { class: 'pa-graph', 'aria-label': 'Grafo del workflow' });
   const run = el('section', { class: 'pa-run', 'aria-live': 'polite' });
-  root.replaceChildren(el('div', { class: 'pa' },
+  const phoneCol = el('section', { class: 'pa-col pa-col-phone', 'aria-label': 'Lo schermo della persona' });
+  const deskCol = el('section', { class: 'pa-col pa-col-desks', 'aria-label': 'Le scrivanie delle persone nel ciclo' });
+  const vistaBtn = (id, label, title) => el('button', { class: 'pa-btn', type: 'button', 'data-v': id, title, 'aria-pressed': String(vista === id),
+    onclick: () => { if (vista !== id) { vista = id; aggiornaVista(); avvia(); } } }, label);
+  const vistaBox = el('div', { class: 'pa-seg', role: 'group', 'aria-label': 'Vista' },
+    vistaBtn('app', '📱 App', "Come la vede chi la usa, con le scrivanie delle persone nel ciclo"),
+    vistaBtn('quinte', '🔍 Dietro le quinte', 'Solo il grafo e i passi degli agenti'));
+  const pa = el('div', { class: 'pa' },
     el('header', { class: 'pa-head' },
       el('div', { class: 'pa-logo', 'aria-hidden': 'true' }, '▶'),
       el('div', { class: 'pa-title' }, el('b', {}, `Prototipo · ${D.titoloParte || D.titolo}`), el('small', {}, `${D.taskForce} · workflow «${D.workflow}»`)),
-      el('div', { class: 'pa-mode' }, select,
+      el('div', { class: 'pa-mode' }, vistaBox, select,
         el('button', { class: 'pa-btn', type: 'button', onclick: () => avvia() }, '↺ Ricomincia'),
         opts.chiudi ? el('button', { class: 'pa-btn', type: 'button', 'aria-label': 'Chiudi', onclick: opts.chiudi }, '✕') : null)),
     setOllama, setClaude,
-    el('div', { class: 'pa-body' }, graphBox, el('div', { class: 'pa-scroll' }, run))));
+    el('div', { class: 'pa-body' }, phoneCol, deskCol,
+      el('div', { class: 'pa-back' }, el('p', { class: 'pa-col-title pa-col pa-back-title' }, '⚙️ Dietro le quinte'), graphBox, el('div', { class: 'pa-scroll' }, run))));
+  root.replaceChildren(pa);
   aggiornaSet();
+  function aggiornaVista() {
+    pa.classList.toggle('vista-app', vista === 'app');
+    for (const b of vistaBox.children) b.setAttribute('aria-pressed', String(b.dataset.v === vista));
+  }
+  aggiornaVista();
 
   const scrolla = (n) => requestAnimationFrame(() => n.scrollIntoView({ block: 'end', behavior: 'smooth' }));
   const add = (n) => { run.append(n); scrolla(n); return n; };
@@ -436,6 +517,108 @@ export function mountProtoApp(root, D, opts = {}) {
     return modo === 'ollama' ? `${impostazioni.ollamaModello} (Ollama)` : impostazioni.claudeModello;
   };
 
+  /** La vista «App»: lo schermo della persona (a sinistra) e le scrivanie degli umani nel ciclo (al centro). */
+  function vistaApp(vivo) {
+    const A = D.app || {};
+    const chi = A.persona || (D.scena?.persona || '').split(',')[0] || 'la persona';
+    const chat = el('div', { class: 'pa-chat', 'aria-live': 'polite', 'aria-label': 'La conversazione' });
+    const compose = el('div', { class: 'pa-compose', hidden: true });
+    const status = el('div', { class: 'pa-status' }, 'Pronta');
+    const mock = el('p', { class: 'pa-mock' });
+    const FASI = { prima: 'Prima', durante: 'Durante', dopo: 'Dopo' };
+    const fase = (k) => {
+      mock.hidden = !A[k];
+      mock.replaceChildren(el('b', {}, `📝 Dal vostro mockup · ${FASI[k]}: `), A[k] || '');
+    };
+    phoneCol.replaceChildren(el('p', { class: 'pa-col-title' }, `📱 Cosa vede ${chi}`),
+      el('div', { class: 'pa-phone' },
+        el('div', { class: 'pa-phone-top', title: A.ai || '' }, el('b', {}, D.titoloParte), el('small', {}, '🤖 Ti risponde un assistente AI')),
+        chat, compose, status),
+      mock);
+    fase('prima');
+    const msg = (tipo, testo, who) => {
+      const m = el('div', { class: `pa-msg ${tipo}` }, who ? el('span', { class: 'who' }, who) : null, testo || '(vuoto)');
+      chat.append(m);
+      requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
+      return m;
+    };
+    /** Il riquadro per scrivere: si risolve con il testo ('' con il pulsante secondario). */
+    const componi = ({ placeholder, valore = '', casi = [], primario, secondario }) => (!vivo() ? new Promise(() => {}) : new Promise((resolve) => {
+      const ta = el('textarea', { placeholder, 'aria-label': placeholder });
+      ta.value = valore;
+      const fine = (v) => { compose.hidden = true; compose.replaceChildren(); resolve(v); };
+      const go = () => { if (ta.value.trim()) fine(ta.value.trim()); else ta.focus(); };
+      ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) go(); });
+      compose.replaceChildren(...[
+        casi.length ? el('div', { class: 'pa-casi', role: 'group', 'aria-label': 'Casi pronti' },
+          casi.map((c) => el('button', { class: 'pa-caso', type: 'button', title: c.testo, onclick: () => { ta.value = c.testo; ta.focus(); } }, c.etichetta))) : null,
+        ta,
+        el('div', { class: 'pa-actions' },
+          secondario ? el('button', { class: 'pa-btn', type: 'button', onclick: () => fine('') }, secondario) : null,
+          el('button', { class: 'pa-btn primary', type: 'button', onclick: go }, primario))].filter(Boolean));
+      compose.hidden = false;
+      ta.focus({ preventScroll: true });
+    }));
+
+    const desks = {};
+    const umani = D.nodi.filter((n) => n.tipo === 'umano');
+    deskCol.replaceChildren(el('p', { class: 'pa-col-title' }, '🗂️ Le scrivanie delle persone nel ciclo'),
+      ...(umani.length ? umani : []).map((n) => {
+        const body = el('div', {}, el('p', { class: 'pa-vuoto' }, 'Niente da fare per ora.'));
+        const storia = el('ol', { class: 'pa-storia', hidden: true });
+        const box = el('div', { class: 'pa-card umano pa-desk' },
+          el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chip' }, LIVELLI[n.livello || 'approva'] || n.livello)),
+          n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, body, storia);
+        desks[n.key] = { box, body, storia };
+        return box;
+      }), umani.length ? '' : el('p', { class: 'pa-note' }, 'In questo workflow nessuna persona interviene: tutto lo fanno gli agenti.'));
+
+    /** Il lavoro che arriva sulla scrivania di un umano: si risolve con { approvato, testo, nota }. */
+    const lavora = (n, arriva, bozza) => (!vivo() ? new Promise(() => {}) : new Promise((resolve) => {
+      const d = desks[n.key];
+      const badge = el('span', { class: 'pa-badge' }, '1 nuova');
+      d.box.classList.add('attiva');
+      d.box.querySelector('h3').append(badge);
+      const finisci = (v, riassunto) => {
+        d.box.classList.remove('attiva');
+        badge.remove();
+        d.body.replaceChildren(el('p', { class: 'pa-vuoto' }, 'Niente da fare per ora.'));
+        d.storia.hidden = false;
+        d.storia.append(el('li', {}, riassunto));
+        add(el('p', { class: 'pa-line' }, `🧑 ${n.nome}: ${riassunto}`));
+        resolve(v);
+      };
+      const livello = n.livello || 'approva';
+      const arrivo = el('details', { open: livello !== 'approva' || !bozza }, el('summary', {}, 'Cosa arriva'), textBox(arriva));
+      let parti;
+      if (livello === 'informato') {
+        parti = [arrivo, el('div', { class: 'pa-actions' },
+          el('button', { class: 'pa-btn primary', type: 'button', onclick: () => finisci({ approvato: true }, '✓ Letto') }, 'Ho letto'))];
+      } else if (livello === 'decide') {
+        const ta = el('textarea', { placeholder: `Cosa decide ${n.nome}?`, 'aria-label': `Decisione di ${n.nome}` });
+        parti = [arrivo, ta, el('div', { class: 'pa-actions' },
+          el('button', { class: 'pa-btn primary', type: 'button', onclick: () => finisci({ approvato: true, testo: ta.value.trim() }, `Decisione: ${ta.value.trim() || '(nessuna)'}`) }, 'Decidi'))];
+      } else {
+        const testo = bozza ? el('textarea', { 'aria-label': `Cosa riceve ${chi}`, style: 'min-height:110px' }) : null;
+        if (testo) testo.value = bozza;
+        const nota = el('textarea', { placeholder: 'Se rimandate indietro: cosa non va?', 'aria-label': 'Cosa non va', style: 'min-height:48px' });
+        parti = [arrivo,
+          testo ? [el('p', { class: 'pa-field-label' }, `Cosa riceve ${chi} · potete correggerlo`), testo] : null,
+          nota,
+          el('div', { class: 'pa-actions' },
+            el('button', { class: 'pa-btn ok', type: 'button', onclick: () => {
+              const t = testo ? testo.value.trim() : '';
+              finisci({ approvato: true, testo: t }, t && t !== bozza.trim() ? '✓ Approvato, con correzioni' : '✓ Approvato');
+            } }, '✓ Approva e invia'),
+            el('button', { class: 'pa-btn no', type: 'button', onclick: () => finisci({ approvato: false, nota: nota.value.trim() }, `✗ Rimandato indietro${nota.value.trim() ? `: ${nota.value.trim()}` : ''}`) }, '✗ Rimanda indietro'))];
+      }
+      d.body.replaceChildren(...parti.flat().filter(Boolean));
+      d.box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      d.box.querySelector('textarea, .pa-btn')?.focus({ preventScroll: true });
+    }));
+    return { chi, msg, componi, fase, lavora, stato: (t) => status.replaceChildren(t) };
+  }
+
   async function avvia() {
     corsa += 1;
     const questa = corsa;
@@ -452,8 +635,16 @@ export function mountProtoApp(root, D, opts = {}) {
     }
     const mai = new Promise(() => {});
     let simCard = null;
+    const app = vista === 'app' ? vistaApp(vivo) : null;
+    let risposto = false;
+    const STATO = { ingresso: () => 'Pronta', agente: (n) => `⚙️ ${n.nome} sta lavorando…`, umano: (n) => `⏳ Ora tocca a: ${n.nome}`, uscita: () => '✓ Fatto' };
     const io = {
-      entra: (k) => vivo() && g.on(k),
+      entra: (k) => {
+        if (!vivo()) return;
+        g.on(k);
+        const n = D.nodi.find((x) => x.key === k);
+        app?.stato(STATO[n.tipo]?.(n) || '');
+      },
       frecce: (fs) => vivo() && fs.forEach((f) => g.used(f)),
       nota: (t) => vivo() && add(el('p', { class: 'pa-line' }, t)),
       ritorno: (f, nodo) => vivo() && add(el('p', { class: 'pa-line' }, `↺ Si torna a ${nodo.nome}`)),
@@ -467,7 +658,14 @@ export function mountProtoApp(root, D, opts = {}) {
           try { return await chiamaModello(args); } finally { attesa.remove(); }
         };
       },
-      input: (n) => (!vivo() ? mai : attendi((done) => {
+      input: (n) => (!vivo() ? mai : app ? app.componi({
+        placeholder: n.nome, valore: opts.caso || '', casi: (D.casi || []).filter((c) => c && c.testo), primario: 'Invia',
+      }).then((testo) => {
+        app.msg('me', testo);
+        app.fase('durante');
+        add(el('div', { class: 'pa-card ingresso done-card' }, el('h3', {}, `▶ ${n.nome}`), textBox(testo)));
+        return testo;
+      }) : attendi((done) => {
         const ta = el('textarea', { placeholder: 'Scrivete il caso, come arriverebbe davvero: per esempio la richiesta di una persona', 'aria-label': `Input: ${n.nome}` });
         if (opts.caso) ta.value = opts.caso;
         const go = () => { if (ta.value.trim()) done(ta.value.trim(), ta.value.trim()); else ta.focus(); };
@@ -504,7 +702,17 @@ export function mountProtoApp(root, D, opts = {}) {
           n.nota ? el('p', { class: 'pa-note' }, n.nota) : null,
           el('details', {}, el('summary', {}, 'Cosa riceve'), textBox(messaggio)), el('p', { class: 'pa-reply-label' }, 'Risponde'), el('div', { class: 'pa-reply' }, testo)));
       },
-      umano: (n, arriva) => (!vivo() ? mai : attendi((done) => {
+      chiediAllaPersona: app ? async (n, domanda) => {
+        if (!vivo()) return mai;
+        app.msg('ai', domanda, `Assistente AI · ${n.nome}`);
+        app.stato(`💬 L'assistente aspetta la risposta di ${app.chi}`);
+        const r = await app.componi({ placeholder: 'Rispondi…', primario: 'Rispondi', secondario: 'Non rispondo' });
+        if (r) app.msg('me', r); else app.msg('sys', `${app.chi} non risponde`);
+        add(el('p', { class: 'pa-line' }, `💬 ${app.chi} risponde: ${r || '(nessuna risposta)'}`));
+        app.stato(`⚙️ ${n.nome} riparte`);
+        return r;
+      } : undefined,
+      umano: (n, arriva, bozza) => (!vivo() ? mai : app ? app.lavora(n, arriva, bozza) : attendi((done) => {
         const livello = n.livello || 'approva';
         const head = [el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chip' }, LIVELLI[livello] || livello)),
           n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, el('details', { open: true }, el('summary', {}, 'Cosa arriva'), textBox(arriva))];
@@ -526,8 +734,16 @@ export function mountProtoApp(root, D, opts = {}) {
         el('h3', {}, 'Dove si va adesso?'),
         el('p', { class: 'pa-note' }, `Dopo ${n.nome}: scegliete la strada che vale per questo risultato.`),
         el('div', { class: 'pa-actions' }, nomi.map((x, i) => el('button', { class: 'pa-btn', type: 'button', onclick: () => done(i, `→ ${x}`) }, x)))))),
-      uscita: (n, finale, percorso) => vivo() && add(el('div', { class: 'pa-card uscita' }, el('h3', {}, `■ ${n.nome}`),
-        textBox(finale), el('p', { class: 'pa-note' }, `Percorso: ${percorso.join(' → ')}`))),
+      uscita: (n, finale, percorso, perPersona) => {
+        if (!vivo()) return;
+        if (app && !risposto) {
+          risposto = true;
+          app.msg('ai', perPersona || finale, 'Assistente AI');
+          app.fase('dopo');
+        }
+        add(el('div', { class: 'pa-card uscita' }, el('h3', {}, `■ ${n.nome}`),
+          textBox(finale), el('p', { class: 'pa-note' }, `Percorso: ${percorso.join(' → ')}`)));
+      },
     };
     let esito;
     try {
@@ -538,6 +754,10 @@ export function mountProtoApp(root, D, opts = {}) {
     }
     if (!vivo()) return;
     g.end();
+    if (app && !risposto) {
+      app.msg('sys', 'Il caso si è fermato prima di arrivare a una risposta: guardate il registro, dietro le quinte.');
+      app.stato('■ Fermo');
+    }
     const copia = el('button', { class: 'pa-btn', type: 'button', onclick: async () => {
       try { await navigator.clipboard.writeText(esito.registro); copia.textContent = '✓ Copiato'; } catch { copia.textContent = 'Copia non riuscita'; }
     } }, 'Copia il registro');

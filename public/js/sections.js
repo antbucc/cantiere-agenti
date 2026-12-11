@@ -517,7 +517,7 @@ function prototipo() {
   const wfs = workflowsOf(store.state.doc);
   const todo = [
     'Il prototipo è il vostro <b>oggetto tangibile</b>: un\'app che esegue davvero il workflow del Capitolo 7, con gli agenti del Capitolo 5 e i loro prompt del Capitolo 6.',
-    'Premete <b>▶ Prova il prototipo</b>: scrivete un caso e guardate il grafo accendersi passo per passo. Gli agenti li fa rispondere il modello del corso, oppure scegliete la <b>simulazione</b> e rispondete voi. Nei passi umani decidete voi, con un pulsante.',
+    'Premete <b>▶ Prova il prototipo</b>: si apre come <b>app</b>. A sinistra lo schermo di chi la usa (come nel vostro mockup), al centro le scrivanie delle persone nel ciclo, a destra il grafo che si accende <b>dietro le quinte</b>. Gli agenti li fa rispondere il modello del corso, oppure scegliete la <b>simulazione</b> e rispondete voi.',
     'Provate un caso tipico e uno al limite. Alla fine <b>inserite il registro</b> nel capitolo con un clic.',
     'Dite con onestà cosa funziona e cosa manca. Il registro e il codice finiscono nel libro; l\'app la potete scaricare e portare via.',
   ];

@@ -75,3 +75,29 @@ test('Segnalazioni: il prototipo in Python gira in simulazione sul caso del pitc
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Redattore -> Revisore -> Redattore -> Revisore -> Operatore URP -> Risposta al cittadino/);
 });
+
+test("Segnalazioni nella vista App: la domanda socratica arriva alla persona, l'operatore corregge, la persona riceve il testo giusto", async () => {
+  const { runWorkflow } = await import('../public/js/proto-app.js');
+  const { protoData } = await import('../public/js/prototipo.js');
+  const g = groups.find((x) => x.id === 'esempio-segnalazioni');
+  const D = protoData(g, { groups });
+  assert.equal(D.app.persona, 'Anna');
+  assert.match(D.app.prima, /Cosa succede e dove/);
+  const bozza = 'Gentile signora, pratica 2026/1402: la passiamo all\'Ufficio strade.';
+  const risposte = { Smistatore: '{"luogo":null}', 'Completatore socratico': 'In quale via, vicino a quale civico?', Cercaduplicati: 'Nessun doppione.', Redattore: bozza, Revisore: '{"esito":"approvata"}' };
+  const scelte = { Smistatore: 'manca il luogo', 'Completatore socratico': 'luogo chiarito', Revisore: 'approvata' };
+  const visti = {};
+  const r = await runWorkflow(D, {
+    input: async () => 'Una buca enorme, ci sono finita dentro con la bici',
+    agente: async (n, ag, messaggio) => { visti[n.nome] = messaggio; return risposte[n.nome]; },
+    scegli: async (n, nomi) => nomi.indexOf(scelte[n.nome]),
+    chiediAllaPersona: async (n, domanda) => { assert.equal(domanda, risposte['Completatore socratico']); return 'Via dei Mille 12'; },
+    umano: async (n, arriva, b) => { assert.equal(b, bozza, "all'operatore arriva la bozza del Redattore, non il giudizio del Revisore"); return { approvato: true, testo: b.replace('signora', 'Anna') }; },
+    ora: () => new Date(2026, 10, 7, 15, 40),
+  });
+  assert.match(visti.Cercaduplicati, /Risposta della persona: Via dei Mille 12/, 'la risposta della persona prosegue nel workflow');
+  assert.equal(r.perPersona, bozza.replace('signora', 'Anna'));
+  assert.match(r.registro, /\*\*Risponde la persona\*\*\n\nVia dei Mille 12/);
+  assert.match(r.registro, /\*\*Testo corretto\*\*\n\nGentile Anna/);
+  assert.equal(r.percorso.at(-1), "Risposta al cittadino e pratica all'ufficio");
+});

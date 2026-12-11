@@ -517,6 +517,18 @@ export function protoData(group, { groups = [group], workflowId } = {}) {
     avvisi: m.avvisi,
     scena: protoScena(doc),
     casi: protoCasi(doc),
+    app: protoApp(doc),
+  };
+}
+
+/** Cosa serve alla vista «App»: chi la usa e le tre schermate del mockup (Capitolo 4). */
+export function protoApp(doc) {
+  const mk = doc?.mockup || {};
+  const pers = items(doc?.personas);
+  const p = pers.find((x) => x.tipo === 'utente' && filled(x.nome)) || pers.find((x) => filled(x.nome));
+  return {
+    persona: corto(String(p?.nome || '').split(',')[0], 40),
+    prima: corto(mk.prima, 400), durante: corto(mk.durante, 400), dopo: corto(mk.dopo, 400), ai: corto(mk.ai, 240),
   };
 }
 
