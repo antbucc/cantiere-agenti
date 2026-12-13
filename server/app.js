@@ -19,6 +19,7 @@ import { aiEnabled, draft } from './ai.js';
 import { socraticoEnabled, socraticoModel, streamSocratico } from './socratico.js';
 import { BADGES, SETTORI, items } from '../public/js/model.js';
 import { isPlainObject } from '../public/js/merge.js';
+import { FORNITORI, envDelModello, pulisciImpostazioni, statoModello } from './modello.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 let protoAppSource = null;
@@ -55,6 +56,9 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
     || sameCode(codeFrom(req, 'X-Codice-Corso', 'codice'), teacherCode) || isTeacher(req);
 
   const requireCourse = (req, res, next) => (isStudent(req) ? next() : res.status(401).json({ error: 'Codice del corso non valido' }));
+  // Il modello AI: quello scelto dal docente nell'app, se c'è, altrimenti quello delle variabili d'ambiente.
+  const menv = () => envDelModello(env, store.getSetting('modello'));
+
   const requireTeacher = (req, res, next) => (isTeacher(req) ? next() : res.status(403).json({ error: 'Serve il codice docente' }));
 
   // ---- Server-Sent Events: ogni modifica viene inviata a tutti i client connessi
@@ -82,8 +86,8 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
   api.use(requireCourse);
 
   api.get('/config', (req, res) => res.json({
-    ai: aiEnabled(env),
-    socratico: { attivo: socraticoEnabled(env), model: socraticoEnabled(env) ? socraticoModel(env) : null },
+    ai: aiEnabled(menv()),
+    socratico: (() => { const e = menv(); return { attivo: socraticoEnabled(e), model: socraticoEnabled(e) ? socraticoModel(e) : null }; })(),
     pdf: pdfAvailable(env),
     settori: SETTORI, badges: BADGES, docente: isTeacher(req),
   }));
@@ -157,6 +161,7 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
   });
 
   api.post('/ai/draft', async (req, res) => {
+    const env = menv();
     if (!aiEnabled(env)) return res.status(404).json({ error: 'Bozza con AI non attiva' });
     const g = store.getGroup(req.body?.groupId);
     if (!g) return res.status(404).json({ error: 'Task Force non trovata' });
@@ -170,6 +175,7 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
 
   // Guida socratica: risposta in streaming (testo semplice, a pezzi)
   api.post('/socratico', async (req, res) => {
+    const env = menv();
     if (!socraticoEnabled(env)) return res.status(404).json({ error: 'Guida socratica non attiva' });
     const g = store.getGroup(req.body?.groupId);
     if (!g) return res.status(404).json({ error: 'Task Force non trovata' });
@@ -193,6 +199,47 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
         ? 'il servizio del modello non è raggiungibile (è avviato? AI_BASE_URL è giusto?)' : e.message;
       if (!res.headersSent) res.status(502).json({ error: 'La guida non risponde: ' + why });
       else res.end('\n\n[La risposta si è interrotta: ' + e.message + ']');
+    }
+  });
+
+  // ---- Modello AI (solo docente): fornitore, chiave API e modello per guida, bozze e prototipo.
+  // La chiave si scrive ma non si rilegge: al browser arriva solo mascherata.
+  api.get('/modello', requireTeacher, (req, res) => {
+    res.json({ fornitori: FORNITORI, attuale: statoModello(env, store.getSetting('modello')) });
+  });
+  api.put('/modello', requireTeacher, (req, res) => {
+    try {
+      const imp = pulisciImpostazioni(req.body, store.getSetting('modello'));
+      store.setSetting('modello', imp);
+      broadcast('config', {});
+      res.json({ attuale: statoModello(env, imp) });
+    } catch (e) {
+      res.status(e.status || 500).json({ error: e.message });
+    }
+  });
+  api.delete('/modello', requireTeacher, (req, res) => {
+    store.deleteSetting('modello');
+    broadcast('config', {});
+    res.json({ attuale: statoModello(env, null) });
+  });
+  // Prova: una domanda brevissima al modello, con le impostazioni salvate o con quelle del modulo (non ancora salvate).
+  api.post('/modello/prova', requireTeacher, async (req, res) => {
+    let e;
+    try {
+      e = req.body?.fornitore ? envDelModello(env, pulisciImpostazioni(req.body, store.getSetting('modello'))) : menv();
+    } catch (err) {
+      return res.status(err.status || 400).json({ error: err.message });
+    }
+    if (!prototipoEnabled(e)) return res.status(400).json({ error: 'Nessun modello configurato.' });
+    const t0 = Date.now();
+    try {
+      const testo = await chiamaModello({ sistema: 'Rispondi in italiano con una sola frase breve.', messaggio: 'Presentati in dieci parole al massimo.', temperatura: 0 }, e, AbortSignal.timeout(60_000));
+      res.json({ ok: true, testo: testo.slice(0, 300), modello: socraticoModel(e), ms: Date.now() - t0 });
+    } catch (err) {
+      const codes = [err.code, err.cause?.code, ...(err.cause?.errors || []).map((x) => x.code)].filter(Boolean);
+      const why = err.name === 'TimeoutError' ? 'nessuna risposta in 60 secondi'
+        : codes.length ? `il servizio non è raggiungibile (${codes[0]}): controllate l'indirizzo` : err.message;
+      res.status(502).json({ error: why });
     }
   });
 
@@ -247,6 +294,7 @@ export function createApp({ dbFile, courseCode, teacherCode, env = process.env, 
 
   // ---- Prototipo (Capitolo 8): un agente risponde nell'app «▶ Prova il prototipo»
   api.post('/prototipo/modello', async (req, res) => {
+    const env = menv();
     if (!prototipoEnabled(env)) return res.status(404).json({ error: 'Nessun modello collegato: usate la simulazione' });
     const g = store.getGroup(req.body?.groupId);
     if (!g) return res.status(404).json({ error: 'Task Force non trovata' });

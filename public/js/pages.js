@@ -337,6 +337,92 @@ async function aggiungiEsempi(btn) {
   }
 }
 
+/**
+ * Il modello AI del corso (solo docente): fornitore, chiave API e modello.
+ * Vale per Maia, le «Bozze con AI» e il prototipo collegato al modello.
+ * La chiave si scrive ma non si rilegge: il server la restituisce solo mascherata.
+ */
+function modelloAI() {
+  const box = h('div', { class: 'card teacher' }, h('h2', {}, 'Modello AI'), h('p', { class: 'small muted' }, 'Caricamento…'));
+  request('GET', 'api/modello').then(({ fornitori, attuale }) => box.replaceChildren(...modelloForm(fornitori, attuale)))
+    .catch((e) => box.replaceChildren(h('h2', {}, 'Modello AI'), h('p', { class: 'small muted' }, e.message)));
+  return box;
+}
+
+function modelloForm(fornitori, attuale) {
+  const stato = h('p', { class: 'small' });
+  const togliBtn = h('button', { class: 'btn ghost danger', type: 'button', title: 'Cancella la chiave salvata qui e usa le variabili d\'ambiente del server' }, 'Togli la chiave');
+  const descrivi = (a) => {
+    togliBtn.hidden = a.origine !== 'docente';
+    stato.replaceChildren(...(a.origine === 'nessuno'
+      ? [h('b', {}, 'Nessun modello collegato. '), 'Maia, le bozze e il prototipo lavorano senza AI (guida a domande fisse, simulazione).']
+      : [h('b', {}, `In uso: ${a.nome} · ${a.modello}`), a.chiave ? ` · chiave ${a.chiave}` : '',
+        h('span', { class: 'muted' }, a.origine === 'server' ? ' (dalle variabili d\'ambiente del server)' : ' (scelto qui dal docente)')]));
+  };
+  descrivi(attuale);
+  const iniziale = attuale.origine === 'docente' ? attuale.fornitore : 'anthropic';
+  const sel = h('select', {}, Object.entries(fornitori).map(([k, f]) => h('option', { value: k, selected: k === iniziale }, f.nome)));
+  const chiave = h('input', { type: 'password', autocomplete: 'off', spellcheck: false });
+  const modello = h('input', { type: 'text', spellcheck: false });
+  const url = h('input', { type: 'url', spellcheck: false });
+  const urlField = h('div', { class: 'field' }, h('label', {}, 'Indirizzo del servizio ', h('small', {}, 'compatibile OpenAI, es. http://localhost:11434/v1')), url);
+  const link = h('a', { target: '_blank', rel: 'noopener' });
+  const esito = h('p', { class: 'small', 'aria-live': 'polite' });
+  const aggiorna = (primo = false) => {
+    const f = fornitori[sel.value];
+    const stesso = attuale.origine === 'docente' && attuale.fornitore === sel.value;
+    chiave.value = '';
+    chiave.placeholder = stesso ? `salvata (${attuale.chiave || 'nessuna'}): lasciate vuoto per tenerla` : (f.chiave || (sel.value === 'compatibile' ? 'facoltativa' : 'la chiave API'));
+    modello.value = stesso ? attuale.modello : f.modello;
+    modello.placeholder = f.modello || 'es. qwen3:8b';
+    url.value = stesso ? attuale.baseUrl : f.baseUrl;
+    urlField.hidden = sel.value !== 'compatibile';
+    link.hidden = !f.console;
+    if (f.console) { link.href = f.console; link.textContent = 'Dove si crea la chiave →'; }
+    if (!primo) esito.textContent = '';
+  };
+  sel.addEventListener('change', () => aggiorna());
+  aggiorna(true);
+  const corpo = () => ({ fornitore: sel.value, chiave: chiave.value.trim(), modello: modello.value.trim(), baseUrl: sel.value === 'compatibile' ? url.value.trim() : '' });
+  const occupato = async (btn, fn) => { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
+  const prova = (e) => occupato(e.currentTarget, async () => {
+    esito.className = 'small muted'; esito.textContent = 'Provo a chiamare il modello…';
+    try {
+      const r = await request('POST', 'api/modello/prova', corpo());
+      esito.className = 'small'; esito.textContent = `✓ ${r.modello} risponde in ${(r.ms / 1000).toFixed(1)} s: «${r.testo}»`;
+    } catch (err) { esito.className = 'small danger'; esito.textContent = `✗ ${err.message}`; }
+  });
+  const salva = (e) => occupato(e.currentTarget, async () => {
+    try {
+      const r = await request('PUT', 'api/modello', corpo());
+      attuale = r.attuale; descrivi(attuale); aggiorna(true);
+      esito.className = 'small'; esito.textContent = '✓ Salvato: da ora Maia, le bozze e il prototipo usano questo modello.';
+      toast('Modello AI salvato.');
+    } catch (err) { esito.className = 'small danger'; esito.textContent = `✗ ${err.message}`; }
+  });
+  const togli = (e) => occupato(e.currentTarget, async () => {
+    const r = await request('DELETE', 'api/modello');
+    attuale = r.attuale; descrivi(attuale); aggiorna();
+    toast('Chiave rimossa: si torna alle impostazioni del server.');
+  });
+  togliBtn.addEventListener('click', togli);
+  return [
+    h('h2', {}, 'Modello AI'),
+    h('p', { class: 'small muted' }, 'Il modello che usano Maia, le «Bozze con AI» e il prototipo «con un modello vero», per tutte le Task Force. Scegliete il fornitore e incollate la chiave API: resta sul server, non si può rileggere e non entra nella copia dei dati. I testi su cui lavorano gli studenti vengono inviati al fornitore scelto: ditelo al corso e chiedete di non scrivere dati personali reali.'),
+    stato,
+    h('div', { class: 'grid2' },
+      h('div', { class: 'field' }, h('label', {}, 'Fornitore'), sel),
+      h('div', { class: 'field' }, h('label', {}, 'Modello ', h('small', {}, 'il nome esatto, come lo scrive il fornitore')), modello)),
+    h('div', { class: 'field' }, h('label', {}, 'Chiave API ', link), chiave),
+    urlField,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary', type: 'button', onclick: salva }, 'Salva'),
+      h('button', { class: 'btn', type: 'button', onclick: prova }, '▶ Prova la connessione'),
+      togliBtn),
+    esito,
+  ];
+}
+
 function datiCorso(rerender) {
   const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true,
     onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) caricaDati(f, rerender); } });
@@ -385,6 +471,7 @@ export function esporta(rerender) {
       docente
         ? exportBlock('api/export/book', 'libro-agenti-al-lavoro', 'Agenti al Lavoro - libro', 'Libro')
         : h('button', { class: 'btn', onclick: async () => { if (await unlockTeacher()) rerender(); } }, '🔒 Sblocca con codice docente')),
+    docente ? modelloAI() : null,
     docente ? datiCorso(rerender) : null,
     g ? h('div', { class: 'row' }, h('h2', { class: 'sub', style: 'margin:0' }, 'Anteprima'), tabs) : null,
     g ? pre : null);

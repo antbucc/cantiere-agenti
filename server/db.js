@@ -41,6 +41,11 @@ export function openDb(file) {
       consiglio INTEGER NOT NULL DEFAULT 0,
       badges    TEXT NOT NULL DEFAULT '[]'
     );
+    -- impostazioni del corso (per ora: il modello AI scelto dal docente, con la sua chiave)
+    CREATE TABLE IF NOT EXISTS settings (
+      key   TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
   return new Store(db);
 }
@@ -79,6 +84,9 @@ class Store {
       boardGet: db.prepare('SELECT * FROM board WHERE group_id = ?'),
       boardSet: db.prepare(`UPDATE board SET tappe=@tappe, quiz=@quiz, revisione=@revisione, consiglio=@consiglio, badges=@badges
                             WHERE group_id=@group_id`),
+      settingGet: db.prepare('SELECT value FROM settings WHERE key = ?'),
+      settingSet: db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
+      settingDel: db.prepare('DELETE FROM settings WHERE key = ?'),
     };
     // La patch è applicata dentro una transazione: lettura + merge + scrittura atomiche.
     this.patchGroup = db.transaction(this._patchGroup.bind(this));
@@ -130,6 +138,15 @@ class Store {
   }
 
   deleteGroup(id) { return this.q.del.run(id).changes > 0; }
+
+  /** Un'impostazione del corso (JSON), o null. */
+  getSetting(key) {
+    const r = this.q.settingGet.get(key);
+    if (!r) return null;
+    try { return JSON.parse(r.value); } catch { return null; }
+  }
+  setSetting(key, value) { this.q.settingSet.run(key, JSON.stringify(value)); }
+  deleteSetting(key) { return this.q.settingDel.run(key).changes > 0; }
 
   listBoard() { return this.q.boardAll.all().map(rowToBoard); }
 

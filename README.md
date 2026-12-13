@@ -56,6 +56,26 @@ Così il build non scarica strumenti da GitHub, che a volte risponde con errori 
 Il primo build richiede qualche minuto, perché installa TeX Live, e compila il libro di esempio per verificare che LaTeX funzioni.
 L'healthcheck è su `/salute`.
 
+**Modello AI dall'app (il modo più semplice).** Il docente apre **Esporta → Modello AI**, sceglie il fornitore,
+incolla la chiave API e clicca **▶ Prova la connessione** e poi **Salva**. Fornitori disponibili:
+
+| Fornitore | Come lo chiama l'app | Modello suggerito |
+| --- | --- | --- |
+| Anthropic · Claude | SDK ufficiale per Maia; endpoint compatibile OpenAI di Anthropic per le bozze | `claude-opus-5-5` |
+| OpenAI · GPT | `https://api.openai.com/v1` | `gpt-5-mini` |
+| Google · Gemini | endpoint compatibile OpenAI di Gemini | `gemini-2.5-flash` |
+| Mistral, OpenRouter, Groq | il loro endpoint compatibile OpenAI | uno per ciascuno |
+| Altro, compatibile OpenAI | l'indirizzo che scrivete voi (Ollama, vLLM, LM Studio…); chiave facoltativa | — |
+
+Il nome del modello si può cambiare: è un suggerimento, scrivete quello esatto del fornitore. La scelta vale per tutte le
+Task Force: Maia, le «Bozze con AI» e il prototipo «con un modello vero». Ha la precedenza sulle variabili d'ambiente qui sotto.
+**Togli la chiave** torna alle variabili d'ambiente.
+
+- La chiave sta nel database del server (tabella `settings`). Non torna mai al browser: si vede solo mascherata (`sk-ant-…a1b2`).
+  Non entra nella copia dei dati del corso. Proteggete il file del database come proteggereste la chiave.
+- Con i modelli di ragionamento di OpenAI (`gpt-5…`, `o3`, `o4…`) l'app usa `max_completion_tokens` e la temperatura predefinita.
+- Il prototipo Python scaricato dagli studenti (`--modello`) resta indipendente: usa le variabili d'ambiente di chi lo esegue.
+
 **Guida socratica con Claude (Anthropic).** La via più veloce e affidabile, anche su Railway: basta la chiave API.
 
 ```
@@ -530,6 +550,7 @@ server/
   backup.js       dati del corso: copia completa e ripristino (solo docente)
   prototipo.js    «▶ Prova il prototipo»: il server risponde come l'agente scelto, con il suo prompt
   claude.js    Claude come modello della guida (SDK ufficiale @anthropic-ai/sdk)
+  modello.js   il modello AI scelto dal docente (fornitore, chiave, modello) sopra le variabili d'ambiente
 public/
   index.html, css/style.css
   js/model.js     modello dati, etichette, completamento, verifica del piano (condiviso con il server)

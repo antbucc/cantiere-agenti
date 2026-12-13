@@ -3,6 +3,7 @@
 // di una persona o di una user story, a partire dallo scenario del gruppo.
 
 import { PERSONA_TIPI, items } from '../public/js/model.js';
+import { corpoChat, erroreServizio } from './modello.js';
 
 export function aiEnabled(env = process.env) {
   return Boolean(env.AI_BASE_URL && env.AI_MODEL) && env.BOZZE_AI !== 'off';
@@ -79,10 +80,10 @@ export async function draft({ doc, kind, persona }, env = process.env) {
   const res = await fetch(url, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ model: env.AI_MODEL, messages, temperature: 0.7, response_format: { type: 'json_object' } }),
+    body: JSON.stringify(corpoChat(env, { model: env.AI_MODEL, messages, temperature: 0.7, response_format: { type: 'json_object' } })),
     signal: AbortSignal.timeout(Number(env.AI_TIMEOUT_MS) || 180_000),
   });
-  if (!res.ok) throw new Error(`Il servizio AI ha risposto ${res.status}`);
+  if (!res.ok) throw new Error(erroreServizio(res.status, env));
   const body = await res.json();
   const parsed = extractJson(body.choices?.[0]?.message?.content || '');
   // Tiene solo i campi attesi, come stringhe.

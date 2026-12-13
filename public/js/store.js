@@ -129,6 +129,13 @@ export function removeGroup(id) {
 
 export function receiveBoard(b) { state.board.set(b.group_id, b); emit('board'); }
 
+/** Il docente ha cambiato il modello AI: si rilegge la configurazione (Maia, bozze, prototipo). */
+export async function reloadConfig() {
+  const config = await api.config();
+  state.config = { ...config, docente: state.config.docente || config.docente };
+  emit('config');
+}
+
 export async function loadAll() {
   const [config, groups, board] = await Promise.all([api.config(), api.groups(), api.board()]);
   state.config = config;

@@ -14,6 +14,7 @@ import { findSection, pitchStatus, pitchTiming, pitchMaterials, fmtSec } from '.
 import { fieldGuide, findConcepts, guideSteps, GLOSSARIO, isPressure, refusal } from '../public/js/guida.js';
 import { workflowsOf, readingOrder, graphCheck } from '../public/js/grafo-core.js';
 import { claudeEnabled, claudeModel, streamClaude } from './claude.js';
+import { corpoChat, erroreServizio } from './modello.js';
 
 export { isPressure, refusal }; // usati anche dai test
 
@@ -424,14 +425,15 @@ async function* openaiText(msgs, env, signal) {
     method: 'POST',
     headers,
     signal,
-    body: JSON.stringify({
+    body: JSON.stringify(corpoChat(env, {
       model: socraticoModel(env),
       messages: msgs,
       temperature: Number(env.SOCRATICO_TEMPERATURE ?? 0.3),
-      max_tokens: Number(env.SOCRATICO_MAX_TOKENS) || PROFILI[profilo(env)].maxTokens,
+      maxTokens: Number(env.SOCRATICO_MAX_TOKENS) || PROFILI[profilo(env)].maxTokens,
       stream: true,
-    }),
+    })),
   });
+  if (!res.ok && env.AI_PROVIDER) throw new Error(erroreServizio(res.status, env));
   if (res.status === 404) throw new Error(`il modello «${socraticoModel(env)}» non è ancora disponibile: se il servizio Ollama è appena partito lo sta scaricando, riprovate tra qualche minuto`);
   if (!res.ok || !res.body) throw new Error(`Il modello ha risposto ${res.status}`);
   const decoder = new TextDecoder();

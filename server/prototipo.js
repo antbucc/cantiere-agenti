@@ -9,6 +9,7 @@
 import { claudeEnabled, streamClaude } from './claude.js';
 import { socraticoEnabled, socraticoModel } from './socratico.js';
 import { protoData } from '../public/js/prototipo.js';
+import { corpoChat, erroreServizio } from './modello.js';
 
 export const prototipoEnabled = socraticoEnabled;
 export const prototipoModel = socraticoModel;
@@ -41,9 +42,9 @@ export async function chiamaModello({ sistema, messaggio, temperatura = 0.2 }, e
     method: 'POST',
     headers,
     signal: signal || AbortSignal.timeout(Number(env.AI_TIMEOUT_MS) || 300_000),
-    body: JSON.stringify({ model: socraticoModel(env), messages, temperature: Number(temperatura) || 0, max_tokens: 1500 }),
+    body: JSON.stringify(corpoChat(env, { model: socraticoModel(env), messages, temperature: Number(temperatura) || 0, maxTokens: 1500 })),
   });
-  if (!res.ok) throw new Error(`il modello ha risposto ${res.status}`);
+  if (!res.ok) throw new Error(erroreServizio(res.status, env));
   const body = await res.json();
   return String(body.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }

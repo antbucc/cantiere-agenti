@@ -142,6 +142,7 @@ store.subscribe(({ source }) => {
     refreshLive(); // es. "riusato da…" sugli agenti quando un altro gruppo ne copia uno
   }
   if (source === 'board' && r.kind === 'lavagna') refreshLive();
+  if (source === 'config') socratico.update(); // il docente ha cambiato il modello AI: Maia lo mostra subito
 });
 
 // ---------------------------------------------------------------------------
@@ -170,6 +171,7 @@ function startEvents() {
     group: ({ group }) => store.receiveGroup(group),
     'group-deleted': ({ id }) => store.removeGroup(id),
     board: (b) => store.receiveBoard(b),
+    config: () => store.reloadConfig().catch(() => {}),
     open: () => document.body.classList.remove('offline'),
     error: () => document.body.classList.add('offline'),
   });
