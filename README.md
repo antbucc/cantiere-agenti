@@ -22,6 +22,7 @@ npm start
 ```
 
 Aprite http://localhost:3000 e inserite il codice del corso.
+Il codice resta salvato nel browser. Per tornare alla schermata d'ingresso (per esempio per passare da docente a studente) cliccate **Esci** in alto a destra: il lavoro resta sul server, il browser dimentica i codici e, se volete, la chiave API personale.
 
 ## Avvio in aula (rete locale)
 

@@ -1,7 +1,7 @@
 // Punto di ingresso: login, barra in alto, menu del percorso, router e sincronizzazione.
 
 import * as store from './store.js';
-import { api, codes, connectEvents, setUnauthorizedHandler } from './api.js';
+import { api, codes, connectEvents, setUnauthorizedHandler, mioModello } from './api.js';
 import { h, progressBar, refreshBindings, refreshLive, resetLive, dialog, toast } from './ui.js';
 import { RENDERERS, setRerender, structureSignature } from './sections.js';
 import * as pages from './pages.js';
@@ -204,7 +204,32 @@ async function boot() {
   render();
 }
 
+/**
+ * Esci: salva quello che è in sospeso, poi il browser dimentica il codice del corso, quello del docente
+ * e la Task Force scelta (a richiesta anche la chiave API personale) e torna alla schermata d'ingresso.
+ * Il lavoro resta sul server: rientrando con il codice si ritrova tutto.
+ */
+async function esci() {
+  const conChiave = Boolean(mioModello.get());
+  const res = await dialog({
+    title: 'Uscire da AIM-PRO Lab?',
+    body: `Il lavoro è salvato sul server: rientrando con il codice del corso ritrovate tutto. Questo browser dimentica il codice${codes.docente ? ' del corso e quello docente' : ' del corso'}.`,
+    fields: conChiave ? [{ key: 'chiave', label: 'La vostra chiave API (su un computer condiviso, cancellatela)', options: { togli: 'Cancellala', tieni: 'Tienila in questo browser' }, value: 'togli' }] : [],
+    ok: 'Esci',
+  });
+  if (!res) return;
+  store.flushNow(); // le ultime modifiche partono ancora con il codice
+  events?.close();
+  if (res.chiave !== 'tieni') mioModello.set(null);
+  codes.corso = '';
+  codes.docente = '';
+  store.setActive('');
+  location.hash = '';
+  location.reload();
+}
+
 // Interazioni fisse della barra in alto
+$('#esci').addEventListener('click', esci);
 $('#tf-chip').addEventListener('click', () => { location.hash = '#/taskforce'; });
 $('#nav-toggle').addEventListener('click', () => document.body.classList.toggle('nav-open'));
 $('#nav-scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));

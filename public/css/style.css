@@ -103,6 +103,11 @@ a { color: var(--primary); }
   padding: 6px 12px; border-radius: 8px;
 }
 .top-actions a:hover, .top-actions a.on { background: #ffffff26; }
+.top-exit {
+  color: #fff; background: none; border: 1px solid #ffffff59; font: inherit; font-weight: 500; font-size: 0.9rem;
+  padding: 5px 12px; border-radius: 8px; margin-left: 6px; cursor: pointer;
+}
+.top-exit:hover { background: #ffffff26; }
 .nav-toggle { display: none; color: #fff; font-size: 1.3rem; }
 
 /* ---------- Layout ---------- */
@@ -407,6 +412,7 @@ body.offline .offline-banner { display: block; }
   .brand-name { display: none; } /* sui telefoni resta il logo: il nome non ci sta accanto ai link */
   .tf-chip { max-width: 110px; }
   .top-actions a { padding: 6px 7px; font-size: 0.8rem; }
+  .top-exit { padding: 4px 7px; font-size: 0.8rem; margin-left: 2px; }
   h1 { font-size: 1.3rem; }
 }
 
