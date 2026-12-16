@@ -1,7 +1,7 @@
 // Pagine fuori dal percorso: Task Force, Verifica del capitolo, Lavagna, Registro, Esporta.
 
 import * as store from './store.js';
-import { api, codes, request } from './api.js';
+import { api, codes, request, mioModello } from './api.js';
 import { h, live, KEEP, refreshLive, progressBar, toast, dialog } from './ui.js';
 import {
   SECTIONS, SETTORI, BADGES, PUNTI_BADGE, MODELLI, items, completion, boardTotal, reusers,
@@ -338,6 +338,75 @@ async function aggiungiEsempi(btn) {
 }
 
 /**
+ * La chiave API propria (facoltativa), per chi vuole usare il proprio account invece di quello del corso.
+ * Resta in questo browser: il server la riceve con le richieste al modello e non la salva.
+ */
+function miaChiave() {
+  const cfg = store.state.config.modello || {};
+  const fornitori = cfg.fornitori || {};
+  const attuale = mioModello.get();
+  const stato = h('p', { class: 'small' });
+  const esito = h('p', { class: 'small', 'aria-live': 'polite' });
+  const togli = h('button', { class: 'btn ghost danger', type: 'button' }, 'Togli la mia chiave');
+  const descrivi = () => {
+    const m = mioModello.get();
+    togli.hidden = !m;
+    const corso = store.state.config.socratico?.attivo && !m ? `il modello del corso (${store.state.config.socratico.model})` : 'nessun modello: Maia usa le schede e il glossario';
+    stato.replaceChildren(m
+      ? h('span', {}, h('b', {}, `In uso: la vostra chiave · ${fornitori[m.fornitore]?.nome || m.fornitore} · ${m.modello || fornitori[m.fornitore]?.modello || ''}`),
+        cfg.propria === 'non valida' ? h('span', { class: 'danger' }, ' (non valida: si usa quella del corso)') : '')
+      : h('span', {}, h('b', {}, 'In uso: '), corso));
+  };
+  const sel = h('select', {}, Object.entries(fornitori).map(([k, f]) => h('option', { value: k, selected: k === (attuale?.fornitore || 'anthropic') }, f.nome)));
+  const chiave = h('input', { type: 'password', autocomplete: 'off', spellcheck: false });
+  const modello = h('input', { type: 'text', spellcheck: false });
+  const link = h('a', { target: '_blank', rel: 'noopener' });
+  const aggiorna = () => {
+    const f = fornitori[sel.value] || {};
+    const stesso = attuale?.fornitore === sel.value;
+    chiave.value = '';
+    chiave.placeholder = stesso ? 'salvata in questo browser: lasciate vuoto per tenerla' : (f.chiave || 'la vostra chiave API');
+    modello.value = stesso && attuale.modello ? attuale.modello : f.modello || '';
+    link.hidden = !f.console;
+    if (f.console) { link.href = f.console; link.textContent = 'Dove si crea la chiave →'; }
+  };
+  sel.addEventListener('change', aggiorna);
+  aggiorna();
+  descrivi();
+  const leggi = () => ({ fornitore: sel.value, chiave: chiave.value.trim() || (attuale?.fornitore === sel.value ? attuale.chiave : ''), modello: modello.value.trim() });
+  const salva = async (e) => {
+    const m = leggi();
+    if (!m.chiave) { esito.className = 'small danger'; esito.textContent = '✗ Incollate la chiave API.'; return; }
+    const btn = e.currentTarget; btn.disabled = true;
+    const prima = mioModello.get();
+    mioModello.set(m); // la prova usa gli header: la mettiamo, e se non funziona la togliamo
+    esito.className = 'small muted'; esito.textContent = 'Provo la chiave…';
+    try {
+      const r = await request('POST', 'api/modello/mio/prova');
+      esito.className = 'small'; esito.textContent = `✓ Funziona: ${r.modello} risponde in ${(r.ms / 1000).toFixed(1)} s. Da ora Maia, le bozze e il prototipo usano la vostra chiave in questo browser.`;
+      await store.reloadConfig(); descrivi(); toast('La vostra chiave è attiva.');
+    } catch (err) {
+      mioModello.set(prima);
+      esito.className = 'small danger'; esito.textContent = `✗ ${err.message}. La chiave non è stata salvata.`;
+    } finally { btn.disabled = false; }
+  };
+  togli.addEventListener('click', async () => {
+    mioModello.set(null); aggiorna(); esito.textContent = '';
+    await store.reloadConfig().catch(() => {}); descrivi(); toast('Si torna al modello del corso.');
+  });
+  return h('div', { class: 'card' },
+    h('h2', {}, 'La vostra chiave API ', h('small', { class: 'muted' }, '(facoltativa)')),
+    h('p', { class: 'small muted' }, 'Se avete un account con un fornitore di AI potete usare la vostra chiave: Maia, le «Bozze con AI» e il prototipo useranno il vostro modello e il vostro credito. Senza, si usa il modello del corso. La chiave resta solo in questo browser: il server la usa per ogni richiesta e non la salva. Non usatela su un computer condiviso.'),
+    stato,
+    h('div', { class: 'grid2' },
+      h('div', { class: 'field' }, h('label', {}, 'Fornitore'), sel),
+      h('div', { class: 'field' }, h('label', {}, 'Modello'), modello)),
+    h('div', { class: 'field' }, h('label', {}, 'Chiave API ', link), chiave),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: salva }, 'Prova e usa la mia chiave'), togli),
+    esito);
+}
+
+/**
  * Il modello AI del corso (solo docente): fornitore, chiave API e modello.
  * Vale per Maia, le «Bozze con AI» e il prototipo collegato al modello.
  * La chiave si scrive ma non si rilegge: il server la restituisce solo mascherata.
@@ -471,6 +540,7 @@ export function esporta(rerender) {
       docente
         ? exportBlock('api/export/book', 'libro-agenti-al-lavoro', 'Agenti al Lavoro - libro', 'Libro')
         : h('button', { class: 'btn', onclick: async () => { if (await unlockTeacher()) rerender(); } }, '🔒 Sblocca con codice docente')),
+    store.state.config.modello?.fornitori ? miaChiave() : null,
     docente ? modelloAI() : null,
     docente ? datiCorso(rerender) : null,
     g ? h('div', { class: 'row' }, h('h2', { class: 'sub', style: 'margin:0' }, 'Anteprima'), tabs) : null,

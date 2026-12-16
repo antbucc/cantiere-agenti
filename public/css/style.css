@@ -164,7 +164,7 @@ main { padding: 28px clamp(16px, 4vw, 48px) 80px; max-width: 1100px; width: 100%
 .btn.primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.ghost { background: transparent; }
-.btn.danger, .icon.danger, p.danger { color: var(--red); }
+.btn.danger, .icon.danger, p.danger, span.danger { color: var(--red); }
 .btn[hidden], .field[hidden], a[hidden] { display: none; }
 .btn.add { border-style: dashed; color: var(--primary); background: transparent; }
 .btn.add.human { color: #8a6500; border-color: var(--yellow); }

@@ -4,6 +4,7 @@
 
 const K_CORSO = 'cantiere.codice';
 const K_DOCENTE = 'cantiere.docente';
+const K_MODELLO = 'cantiere.modello'; // la chiave API propria dello studente (facoltativa), solo in questo browser
 export const clientId = Math.random().toString(36).slice(2);
 
 const ls = {
@@ -16,6 +17,15 @@ export const codes = {
   set corso(v) { ls.set(K_CORSO, v); },
   get docente() { return ls.get(K_DOCENTE); },
   set docente(v) { ls.set(K_DOCENTE, v); },
+};
+
+/**
+ * Il modello proprio di chi usa questo browser: { fornitore, chiave, modello } o null.
+ * Non va mai salvato sul server: viaggia negli header delle richieste e il server lo usa e lo dimentica.
+ */
+export const mioModello = {
+  get() { try { const m = JSON.parse(ls.get(K_MODELLO) || 'null'); return m?.fornitore && m?.chiave ? m : null; } catch { return null; } },
+  set(m) { ls.set(K_MODELLO, m ? JSON.stringify({ fornitore: m.fornitore, chiave: m.chiave, modello: m.modello || '' }) : ''); },
 };
 
 /** Errore HTTP con il messaggio del server. */
@@ -32,6 +42,8 @@ export const authHeaders = () => headers();
 function headers(extra = {}) {
   const h = { 'X-Codice-Corso': codes.corso, 'X-Client-Id': clientId, ...extra };
   if (codes.docente) h['X-Codice-Docente'] = codes.docente;
+  const m = mioModello.get();
+  if (m) Object.assign(h, { 'X-Modello-Fornitore': m.fornitore, 'X-Modello-Chiave': m.chiave, ...(m.modello ? { 'X-Modello-Nome': m.modello } : {}) });
   return h;
 }
 

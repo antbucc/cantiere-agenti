@@ -76,6 +76,16 @@ Task Force: Maia, le «Bozze con AI» e il prototipo «con un modello vero». Ha
 - Con i modelli di ragionamento di OpenAI (`gpt-5…`, `o3`, `o4…`) l'app usa `max_completion_tokens` e la temperatura predefinita.
 - Il prototipo Python scaricato dagli studenti (`--modello`) resta indipendente: usa le variabili d'ambiente di chi lo esegue.
 
+**La chiave propria degli studenti (facoltativa).** In **Esporta → La vostra chiave API** ogni studente può incollare la
+propria chiave (Anthropic, OpenAI, Gemini, Mistral, OpenRouter, Groq) e cliccare **Prova e usa la mia chiave**. Da quel
+momento, **in quel browser**, Maia, le bozze e il prototipo usano il suo modello e il suo credito; senza chiave si usa quella
+del corso. L'ordine è: chiave dello studente → chiave del docente (Modello AI) → variabili d'ambiente del server.
+
+- La chiave sta solo nel browser dello studente (`localStorage`). Viaggia negli header delle richieste al server, che la usa e
+  non la salva né la scrive nei log. Sconsigliatela sui computer condivisi.
+- Gli studenti scelgono solo tra i fornitori dell'elenco, non un indirizzo libero: così nessuno può far chiamare al server
+  indirizzi della rete interna.
+
 **Guida socratica con Claude (Anthropic).** La via più veloce e affidabile, anche su Railway: basta la chiave API.
 
 ```

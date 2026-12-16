@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../server/app.js';
-import { FORNITORI, pulisciImpostazioni, envDelModello, chiaveMascherata, corpoChat, statoModello } from '../server/modello.js';
+import { FORNITORI, pulisciImpostazioni, envDelModello, chiaveMascherata, corpoChat, statoModello, modelloDaHeader } from '../server/modello.js';
 
 test('impostazioni: fornitore dall\'elenco, chiave obbligatoria (tranne compatibile), modello suggerito', () => {
   assert.throws(() => pulisciImpostazioni({ fornitore: 'boh' }), /fornitore/);
@@ -114,6 +114,70 @@ test('API: solo il docente imposta il modello; la chiave non torna; la configura
     assert.equal(del.attuale.origine, 'nessuno');
     assert.equal((await (await call('GET', '/config', undefined, S)).json()).socratico.attivo, false);
   } finally {
+    server.close();
+    mock.close();
+    ctx.close?.();
+  }
+});
+
+test('la chiave propria dello studente: dagli header, solo fornitori dell\'elenco', () => {
+  const H = (o) => (k) => o[k];
+  assert.equal(modelloDaHeader(H({})), null);
+  const m = modelloDaHeader(H({ 'X-Modello-Fornitore': 'openai', 'X-Modello-Chiave': 'sk-studente-1234' }));
+  assert.deepEqual(m, { fornitore: 'openai', modello: FORNITORI.openai.modello, baseUrl: FORNITORI.openai.baseUrl, chiave: 'sk-studente-1234' });
+  assert.throws(() => modelloDaHeader(H({ 'X-Modello-Fornitore': 'compatibile', 'X-Modello-Chiave': 'x', 'X-Modello-Nome': 'm' })), /fornitore dell'elenco/);
+  assert.throws(() => modelloDaHeader(H({ 'X-Modello-Fornitore': 'openai' })), /chiave/);
+});
+
+test('API: la chiave dello studente vale solo per le sue richieste; senza, si usa quella del docente', async () => {
+  const viste = [];
+  const mock = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      viste.push({ auth: req.headers.authorization, model: JSON.parse(body).model });
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+    });
+  });
+  await new Promise((r) => mock.listen(0, r));
+  // il fornitore «openai» punta al mock: lo sostituiamo solo per questo test
+  const vero = FORNITORI.openai.baseUrl;
+  FORNITORI.openai.baseUrl = `http://127.0.0.1:${mock.address().port}/v1`;
+  const ctx = createApp({ dbFile: ':memory:', courseCode: 'corso', teacherCode: 'docente', env: {} });
+  const server = ctx.app.listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const S = { 'Content-Type': 'application/json', 'X-Codice-Corso': 'corso' };
+  const mia = { ...S, 'X-Modello-Fornitore': 'openai', 'X-Modello-Chiave': 'sk-studente-1234', 'X-Modello-Nome': 'gpt-studente' };
+  const call = (method, path, body, headers) => fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
+  try {
+    // il docente mette la sua chiave
+    await call('PUT', '/modello', { fornitore: 'openai', chiave: 'sk-docente-0000', modello: 'gpt-docente' }, { ...S, 'X-Codice-Docente': 'docente' });
+    const cfgMia = await (await call('GET', '/config', undefined, mia)).json();
+    assert.deepEqual(cfgMia.socratico, { attivo: true, model: 'gpt-studente' });
+    assert.equal(cfgMia.modello.propria, 'attiva');
+    assert.ok(cfgMia.modello.fornitori.anthropic && !cfgMia.modello.fornitori.compatibile);
+    const cfg = await (await call('GET', '/config', undefined, S)).json();
+    assert.deepEqual(cfg.socratico, { attivo: true, model: 'gpt-docente' });
+    assert.equal(cfg.modello.propria, 'no');
+
+    const g = await (await call('POST', '/groups', { name: 'TF' }, S)).json();
+    await call('POST', '/ai/draft', { groupId: g.id, kind: 'persona' }, mia);
+    await call('POST', '/ai/draft', { groupId: g.id, kind: 'persona' }, S);
+    assert.deepEqual(viste.map((v) => [v.auth, v.model]), [['Bearer sk-studente-1234', 'gpt-studente'], ['Bearer sk-docente-0000', 'gpt-docente']]);
+
+    const p = await call('POST', '/modello/mio/prova', undefined, mia);
+    assert.equal(p.status, 200);
+    assert.equal((await call('POST', '/modello/mio/prova', undefined, S)).status, 400);
+    const comp = await call('POST', '/modello/mio/prova', undefined, { ...S, 'X-Modello-Fornitore': 'compatibile', 'X-Modello-Chiave': 'x', 'X-Modello-Nome': 'm' });
+    assert.equal(comp.status, 400);
+    // la chiave dello studente non resta sul server
+    const letto = await (await call('GET', '/modello', undefined, { ...S, 'X-Codice-Docente': 'docente' })).json();
+    assert.equal(letto.attuale.modello, 'gpt-docente');
+    assert.ok(!(await (await call('GET', '/backup', undefined, { ...S, 'X-Codice-Docente': 'docente' })).text()).includes('sk-studente'));
+  } finally {
+    FORNITORI.openai.baseUrl = vero;
     server.close();
     mock.close();
     ctx.close?.();

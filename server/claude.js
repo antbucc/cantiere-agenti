@@ -19,18 +19,22 @@ import Anthropic from '@anthropic-ai/sdk';
 export const claudeEnabled = (env = process.env) => Boolean(env.ANTHROPIC_API_KEY) && env.SOCRATICO_PROVIDER !== 'openai';
 export const claudeModel = (env = process.env) => env.CLAUDE_MODEL || 'claude-opus-5-5';
 
-let cached = null;
+// Un client per chiave (il docente e, se la mettono, ogni studente con la propria): pochi, riusati.
+const clients = new Map();
 function client(env) {
   const key = `${env.ANTHROPIC_API_KEY}|${env.ANTHROPIC_BASE_URL || ''}`;
-  if (!cached || cached.key !== key) {
-    cached = { key, client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 2 }) };
+  let c = clients.get(key);
+  if (!c) {
+    c = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined, maxRetries: 2 });
+    if (clients.size >= 100) clients.delete(clients.keys().next().value); // il più vecchio
+    clients.set(key, c);
   }
-  return cached.client;
+  return c;
 }
 
 /** Errori dell'API in italiano, per la guida e per i log. */
 function friendly(e) {
-  if (e instanceof Anthropic.AuthenticationError) return new Error('la chiave API di Anthropic non è valida (ANTHROPIC_API_KEY)');
+  if (e instanceof Anthropic.AuthenticationError) return new Error('la chiave API di Anthropic non è valida');
   if (e instanceof Anthropic.PermissionDeniedError) return new Error('la chiave API di Anthropic non ha accesso a questo modello');
   if (e instanceof Anthropic.NotFoundError) return new Error(`il modello «${claudeModel()}» non esiste o non è disponibile per questa chiave`);
   if (e instanceof Anthropic.RateLimitError) return new Error('troppe richieste insieme al servizio di Anthropic: riprovate tra qualche secondo');

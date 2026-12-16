@@ -112,3 +112,16 @@ export function erroreServizio(status, env) {
   if (status === 429) return `${chi}: troppe richieste o credito esaurito, riprovate tra poco`;
   return `${chi} ha risposto ${status}`;
 }
+
+/**
+ * Il modello proprio di uno studente, dagli header della richiesta (X-Modello-Fornitore,
+ * X-Modello-Chiave, X-Modello-Nome). Solo i fornitori dell'elenco, con il loro indirizzo:
+ * niente «compatibile», così nessuno può far chiamare al server un indirizzo qualsiasi.
+ * Restituisce null se non c'è; lancia un errore (status 400) se c'è ma non è valido.
+ */
+export function modelloDaHeader(get) {
+  const fornitore = String(get('X-Modello-Fornitore') || '').trim();
+  if (!fornitore) return null;
+  if (fornitore === 'compatibile') throw Object.assign(new Error('Con la vostra chiave si può scegliere solo un fornitore dell\'elenco.'), { status: 400 });
+  return pulisciImpostazioni({ fornitore, chiave: get('X-Modello-Chiave') || '', modello: get('X-Modello-Nome') || '', baseUrl: '' });
+}
