@@ -3,7 +3,7 @@
 // tappa dopo il libro, con il suo completamento, il copione e le slide.
 // Modulo ES puro, condiviso tra browser (UI, Maia) e server (contesto di Maia, test).
 
-import { SECTIONS, FASCE, SUPERVISIONE, items, filled, protoWorkflow } from './model.js';
+import { SECTIONS, capShort, FASCE, SUPERVISIONE, items, filled, protoWorkflow } from './model.js';
 import { workflowsOf, readingOrder } from './grafo-core.js';
 import { protoData, protoModel, casiDaTesto } from './prototipo.js';
 import { AIMPRO_LOGO, AIMPRO_NOME } from './aimpro-logo.js';
@@ -63,40 +63,40 @@ export const PITCH_BEATS = [
     ph: 'La soluzione in parole semplici: chi fa cosa, e dove decide una persona',
   },
   {
-    key: 'demo', titolo: 'La demo', peso: 0.23, fonti: 'Cap. 8–9',
+    key: 'demo', titolo: 'La demo', peso: 0.23, fonti: 'Cap. 8',
     sottotitolo: 'Il prototipo in azione, su un caso preparato.',
     domanda: 'Quale caso, in un minuto, fa vedere sia cosa fa il sistema sia il punto in cui si ferma e chiede a una persona?',
     consigli: [
-      'Un caso tipico scritto prima (Cap. 9): non improvvisate l\'input davanti alla sala.',
+      'Un caso tipico preparato e provato prima: non improvvisate l\'input davanti alla sala.',
       'Dite alla platea cosa guardare prima di premere «▶».',
       'Preparate il piano B: se la rete o il modello non rispondono, la simulazione o il registro dell\'esecuzione (Cap. 8).',
     ],
     ph: 'Cosa dite mentre il prototipo lavora: cosa deve guardare la platea, passo per passo',
   },
   {
-    key: 'svolta', titolo: 'La svolta: dove si è rotto', peso: 0.17, fonti: 'Cap. 6, 9, 10',
+    key: 'svolta', titolo: 'La svolta: dove si è rotto', peso: 0.17, fonti: 'Cap. 6, 8',
     sottotitolo: "La storia dietro il progetto: l'errore che vi ha insegnato qualcosa.",
     domanda: 'In quale momento avete capito di aver sbagliato qualcosa, e cosa avete cambiato?',
     consigli: [
-      'Scegliete UN episodio: un test fallito (Cap. 9), una versione del prompt (Cap. 6) o la domanda del Consiglio (Cap. 10).',
+      'Scegliete UN episodio: una prova del prototipo andata storta (Cap. 8) o una versione del prompt (Cap. 6).',
       'Raccontatelo come una scena: cosa vi aspettavate, cosa è successo, cosa avete cambiato.',
       'Gli errori raccontati rendono credibili: un pitch senza errori sembra una pubblicità.',
     ],
     ph: 'L\'episodio, come una piccola storia: aspettativa, sorpresa, correzione',
   },
   {
-    key: 'umano', titolo: 'Cosa resta umano', peso: 0.1, fonti: 'Cap. 1, 11',
+    key: 'umano', titolo: 'Cosa resta umano', peso: 0.1, fonti: 'Cap. 1, 9',
     sottotitolo: 'Limiti, rischi e controllo: perché ci si può fidare.',
     domanda: 'Cosa non affidereste mai a questo sistema, e chi se ne fa carico?',
     consigli: [
-      'Dite cosa resta a una persona, e perché (Cap. 1 e 11).',
+      'Dite cosa resta a una persona, e perché (Cap. 1 e 9).',
       "La fascia dell'AI Act in una frase, senza gergo.",
       'Un rischio che resta, detto con onestà, vale più di dieci rassicurazioni.',
     ],
     ph: 'I limiti dichiarati: cosa resta umano, quale rischio rimane, chi controlla',
   },
   {
-    key: 'chiusura', titolo: 'Impatto e richiesta', peso: 0.1, fonti: 'Cap. 1, 8, 12',
+    key: 'chiusura', titolo: 'Impatto e richiesta', peso: 0.1, fonti: 'Cap. 1, 8, 10',
     sottotitolo: 'Cosa cambia, e cosa chiedete alla sala.',
     domanda: 'Se dopo il vostro pitch la platea potesse fare una sola cosa, quale vorreste?',
     consigli: [
@@ -124,7 +124,7 @@ export const PITCH_FIELDS = {
     { key: 'messaggio', label: 'Il messaggio da ricordare', ph: `Una frase, al massimo ${MAX_PAROLE_MESSAGGIO} parole: se la platea ricorda solo questa, cosa deve dire?` },
   ],
   demo: [
-    { key: 'caso', label: 'Il caso che eseguite', ph: 'L\'input esatto, preparato e provato prima (dal Cap. 9)' },
+    { key: 'caso', label: 'Il caso che eseguite', ph: 'L\'input esatto, preparato e provato prima con il prototipo' },
     { key: 'pianoB', label: 'Il piano B', ph: 'Se la rete o il modello non rispondono: simulazione, registro, screenshot? Chi se ne accorge e cosa dice?' },
   ],
   coinvolgimento: [
@@ -204,7 +204,9 @@ export function pitchStatus(doc) {
 // ---------------------------------------------------------------------------
 
 const clip = (t, n = 380) => { const s = String(t || '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
-const M = (da, testo) => (filled(testo) ? { da, testo: clip(testo) } : null);
+/** «Cap. N · …» col numero attuale; null se il capitolo è nascosto (lo spunto sparisce). */
+const C = (key, resto) => { const c = capShort(key); return c ? `${c} · ${resto}` : null; };
+const M = (da, testo) => (da && filled(testo) ? { da, testo: clip(testo) } : null);
 
 /** Per ogni momento, i pezzi del libro della Task Force da cui partire. */
 export function pitchMaterials(doc) {
@@ -221,43 +223,43 @@ export function pitchMaterials(doc) {
   const versioni = agents.flatMap((a) => (a.versioni || []).filter((v) => v.n > 1 && filled(v.nota)).map((v) => ({ a, v })));
   const tutti = {
     aggancio: [
-      ...personas.map((p, i) => M(`Cap. 2 · P${i + 1} ${p.nome || ''} · frase tipica`.trim(), p.frase)),
-      ...personas.filter((p) => p.tipo === 'utente').slice(0, 1).map((p) => M(`Cap. 2 · ${p.nome || 'persona'} · giornata`, p.giornata)),
-      M('Cap. 1 · Problema', sc.problema),
+      ...personas.map((p, i) => M(C('personas', `P${i + 1} ${p.nome || ''} · frase tipica`.trim()), p.frase)),
+      ...personas.filter((p) => p.tipo === 'utente').slice(0, 1).map((p) => M(C('personas', `${p.nome || 'persona'} · giornata`), p.giornata)),
+      M(C('scenario', 'Problema'), sc.problema),
     ],
     problema: [
-      M('Cap. 1 · Problema', sc.problema), M('Cap. 1 · Processo di oggi', sc.processo), M('Cap. 1 · Stakeholder', sc.stakeholder),
-      ...personas.filter((p) => p.tipo === 'toccata').map((p) => M(`Cap. 2 · ${p.nome || 'persona toccata'} · vulnerabilità`, p.vulnerabilita)),
+      M(C('scenario', 'Problema'), sc.problema), M(C('scenario', 'Processo di oggi'), sc.processo), M(C('scenario', 'Stakeholder'), sc.stakeholder),
+      ...personas.filter((p) => p.tipo === 'toccata').map((p) => M(C('personas', `${p.nome || 'persona toccata'} · vulnerabilità`), p.vulnerabilita)),
     ],
     soluzione: [
       M('In due frasi', d.sintesi),
-      M('Cap. 5 · Gli agenti', agents.map((a) => `${a.nome || 'Agente'}: ${a.ruolo || '…'}`).join('\n')),
-      M(`Cap. 7 · Persone nel ciclo${wf ? ` in «${wf.nome || 'Workflow'}»` : ''}`, umani.join(', ')),
-      wf ? M("Cap. 7 · Chi ha l'ultima parola", wf.ultimo) : null,
+      M(C('agents', 'Gli agenti'), agents.map((a) => `${a.nome || 'Agente'}: ${a.ruolo || '…'}`).join('\n')),
+      M(C('workflow', `Persone nel ciclo${wf ? ` in «${wf.nome || 'Workflow'}»` : ''}`), umani.join(', ')),
+      wf ? M(C('workflow', "Chi ha l'ultima parola"), wf.ultimo) : null,
     ],
     demo: [
-      M('Cap. 8 · Cosa ha funzionato', d.prototipo?.funziona),
-      ...tests.filter((t) => t.tipo === 'tipico' && t.esito === 'passato').slice(0, 2).map((t) => M('Cap. 9 · Un caso tipico passato', `${t.input} → ${t.ottenuto || t.atteso || ''}`)),
-      M('Cap. 8 · Registro dell\'esecuzione', d.prototipo?.registro ? 'C\'è: è il vostro piano B se il modello non risponde.' : ''),
+      M(C('prototipo', 'Cosa ha funzionato'), d.prototipo?.funziona),
+      ...tests.filter((t) => t.tipo === 'tipico' && t.esito === 'passato').slice(0, 2).map((t) => M(C('tests', 'Un caso tipico passato'), `${t.input} → ${t.ottenuto || t.atteso || ''}`)),
+      M(C('prototipo', 'Registro dell\'esecuzione'), d.prototipo?.registro ? 'C\'è: è il vostro piano B se il modello non risponde.' : ''),
     ],
     svolta: [
-      ...rotti.slice(0, 3).map((t) => M(`Cap. 9 · Test ${t.esito}`, `${t.input} → atteso: ${t.atteso || '…'}; ottenuto: ${t.ottenuto || '…'}${t.note ? `. ${t.note}` : ''}`)),
-      ...versioni.slice(0, 3).map(({ a, v }) => M(`Cap. 6 · ${a.nome || 'Agente'} v${v.n}`, v.nota)),
-      M('Cap. 10 · La domanda del Consiglio', [an.consiglioDomanda, an.cambiato && `Cosa avete cambiato: ${an.cambiato}`].filter(Boolean).join(' ')),
-      M('Cap. 8 · Cosa non funziona', d.prototipo?.limiti),
+      ...rotti.slice(0, 3).map((t) => M(C('tests', `Test ${t.esito}`), `${t.input} → atteso: ${t.atteso || '…'}; ottenuto: ${t.ottenuto || '…'}${t.note ? `. ${t.note}` : ''}`)),
+      ...versioni.slice(0, 3).map(({ a, v }) => M(C('prompt', `${a.nome || 'Agente'} v${v.n}`), v.nota)),
+      M(C('analisi', 'La domanda del Consiglio'), [an.consiglioDomanda, an.cambiato && `Cosa avete cambiato: ${an.cambiato}`].filter(Boolean).join(' ')),
+      M(C('prototipo', 'Cosa non funziona'), d.prototipo?.limiti),
     ],
     umano: [
-      M('Cap. 1 · Cosa resta umano', sc.nonai),
-      M("Cap. 11 · Fascia dell'AI Act", et.fascia ? `${FASCE[et.fascia] || et.fascia}. ${et.fasciaMotivo || ''}` : ''),
-      M('Cap. 11 · Supervisione', SUPERVISIONE[et.supervisione]),
-      M('Cap. 11 · Rischi che restano', et.rischi),
-      M('Cap. 10 · Se andasse in produzione domani', an.danno),
+      M(C('scenario', 'Cosa resta umano'), sc.nonai),
+      M(C('etica', "Fascia dell'AI Act"), et.fascia ? `${FASCE[et.fascia] || et.fascia}. ${et.fasciaMotivo || ''}` : ''),
+      M(C('etica', 'Supervisione'), SUPERVISIONE[et.supervisione]),
+      M(C('etica', 'Rischi che restano'), et.rischi),
+      M(C('analisi', 'Se andasse in produzione domani'), an.danno),
     ],
     chiusura: [
-      M('Cap. 1 · Obiettivo e misura', sc.obiettivo),
-      M('Cap. 8 · Per farlo diventare vero', d.prototipo?.prossimo),
-      M('Cap. 11 · Proiezione', et.bilancio?.proiezione),
-      M('Cap. 12 · Lezioni', d.competenze?.lezioni),
+      M(C('scenario', 'Obiettivo e misura'), sc.obiettivo),
+      M(C('prototipo', 'Per farlo diventare vero'), d.prototipo?.prossimo),
+      M(C('etica', 'Proiezione'), et.bilancio?.proiezione),
+      M(C('competenze', 'Lezioni'), d.competenze?.lezioni),
     ],
   };
   return Object.fromEntries(Object.entries(tutti).map(([k, v]) => [k, v.filter(Boolean)]));

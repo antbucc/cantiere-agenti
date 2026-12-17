@@ -10,6 +10,7 @@ import { tex, texBlock, verbText, labelSlug, groupToLatex, bookProject, groupPro
 import { makeZip, crc32 } from '../server/zip.js';
 import { pdfAvailable, compilePdf } from '../server/pdf.js';
 import { exampleDoc } from '../scripts/seed.js';
+import { NASCOSTI } from '../public/js/model.js';
 import { SEZIONI, CORSO } from '../server/narrativa.js';
 
 const esempio = { id: 'esempio', name: 'Esempio · Onboarding', data: exampleDoc };
@@ -46,7 +47,8 @@ test('una Task Force è un capitolo in sei sezioni, con le label; da sola ha i p
   assert.match(t, /\\begin\{tikzpicture\}/);
   assert.match(t, /\\node\[nodo, tipo-umano\] \(n\d+\) at \([\d.-]+,[\d.-]+\) \{\\textbf\{Tutor\}/);
   assert.match(t, /node\[etichetta-freccia\] \{procedura\}/);
-  assert.match(t, /\\fill\[verde, rounded corners=2pt\]/, 'le barre dei test');
+  if (NASCOSTI.has('tests')) assert.doesNotMatch(t, /\\fill\[verde, rounded corners=2pt\]/, 'niente barre: i test sono nascosti');
+  else assert.match(t, /\\fill\[verde, rounded corners=2pt\]/, 'le barre dei test');
   assert.match(t, /\\section\*\{I prompt degli agenti\}\\label\{prompt-esempio\}/);
   assert.match(t, /\\begin\{Verbatim\}\[[^\]]*breaklines[^\]]*\]\nSei lo Smistatore dello studio\./);
 });

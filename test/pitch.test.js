@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {
   PITCH_BEATS, pitchStatus, pitchTiming, pitchMaterials, pitchMarkdown, pitchSlidesHtml, contaParole, findSection,
 } from '../public/js/pitch-core.js';
-import { emptyDoc, completion } from '../public/js/model.js';
+import { emptyDoc, completion, NASCOSTI } from '../public/js/model.js';
 import { guideSteps, fieldGuide, guideKey } from '../public/js/guida.js';
 import { buildContext } from '../server/socratico.js';
 import { groupToMarkdown } from '../server/export.js';
@@ -70,14 +70,15 @@ test('troppo lungo o messaggio troppo lungo: avvisi e primo passo di Maia', () =
   assert.ok(pitchTiming({ ...d, pitch: { ...d.pitch, durata: '7' } }).previsto === 420);
 });
 
-test('gli spunti vengono dai capitoli: test falliti, versioni del prompt, Consiglio, persone', () => {
+test('gli spunti vengono dai capitoli visibili: versioni del prompt, etica, persone', () => {
   const m = pitchMaterials(ori.data);
   assert.deepEqual(Object.keys(m), PITCH_BEATS.map((b) => b.key));
   assert.ok(m.aggancio.some((x) => x.testo.includes('Mi basta sapere')));
-  assert.ok(m.svolta.some((x) => x.da === 'Cap. 9 · Test fallito'));
   assert.ok(m.svolta.some((x) => /Cap\. 6 · .+ v2/.test(x.da)));
-  assert.ok(m.svolta.some((x) => x.da === 'Cap. 10 · La domanda del Consiglio'));
-  assert.ok(m.umano.some((x) => x.da.startsWith("Cap. 11 · Fascia dell'AI Act")));
+  // Test e Analisi critica sono nascosti: niente spunti da lì, e l'etica diventa il Capitolo 9
+  assert.ok(!Object.values(m).flat().some((x) => /Test |Consiglio|produzione domani/.test(x.da)));
+  assert.ok(m.umano.some((x) => x.da.startsWith("Cap. 9 · Fascia dell'AI Act")));
+  assert.ok(m.chiusura.some((x) => x.da === 'Cap. 10 · Lezioni'));
   assert.ok(m.soluzione.some((x) => x.da.startsWith('Cap. 7 · Persone nel ciclo') && x.testo.includes('Segreteria')));
   // un gruppo appena nato non ha spunti, e non si rompe nulla
   assert.ok(Object.values(pitchMaterials(emptyDoc())).every((l) => l.length === 0));
@@ -136,7 +137,7 @@ test('il prototipo mostra lo scenario e propone i casi pronti (demo del pitch, p
   assert.deepEqual(casiDaTesto(''), []);
   const casi = protoCasi(ori.data);
   assert.deepEqual(casi.slice(0, 2).map((c) => c.etichetta), ['🎤 Demo 1', '🎤 Demo 2']);
-  assert.ok(casi.some((c) => c.etichetta.startsWith('Test ')));
+  assert.equal(casi.some((c) => c.etichetta.startsWith('Test ')), !NASCOSTI.has('tests'));
   assert.equal(new Set(casi.map((c) => c.testo)).size, casi.length, 'nessun caso doppio');
   assert.ok(casi.length <= 6);
   const sc = protoScena(ori.data);

@@ -1,4 +1,4 @@
-// Le dodici sezioni del capitolo. Ogni renderer restituisce un elemento DOM
+// Le sezioni del capitolo (Test e Analisi critica sono nascoste per ora: vedi NASCOSTI in model.js). Ogni renderer restituisce un elemento DOM
 // costruito con gli helper di ui.js; i campi si salvano da soli.
 
 import * as store from './store.js';
@@ -138,7 +138,7 @@ function scenario() {
   return frame('scenario', [
     'Scegliete <b>un</b> caso reale del vostro settore: un processo che conoscete, con un problema concreto.',
     'Compilate i campi in ordine: dal contesto alla misura di successo. Usate numeri quando potete.',
-    'Dalla checklist etica (Capitolo 11) scegliete le 3 domande più critiche per questo scenario.',
+    `Dalla checklist etica (${SECTIONS.find((s) => s.key === 'etica').num}) scegliete le 3 domande più critiche per questo scenario.`,
     'Scrivete il titolo e la sintesi alla fine: diventano la pagina d\'apertura della vostra parte del libro.',
   ],
   h('div', { class: 'grid2' },

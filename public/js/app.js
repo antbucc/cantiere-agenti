@@ -8,7 +8,7 @@ import * as pages from './pages.js';
 import * as socratico from './socratico.js';
 import { pitchPage } from './pitch.js';
 import { pitchStatus } from './pitch-core.js';
-import { SECTIONS, completion } from './model.js';
+import { SECTIONS, NASCOSTI, completion } from './model.js';
 
 const $ = (sel) => document.querySelector(sel);
 const main = $('#main');
@@ -26,7 +26,8 @@ function route() {
 let lastSig = '';
 
 /** Disegna la vista corrente; mantiene il focus e la posizione del cursore. */
-const VIEWS = { ...RENDERERS, pitch: pitchPage };
+// I capitoli nascosti per ora non hanno una pagina: il loro indirizzo riporta allo scenario.
+const VIEWS = { ...Object.fromEntries(Object.entries(RENDERERS).filter(([k]) => !NASCOSTI.has(k))), pitch: pitchPage };
 
 function render() {
   const r = route();

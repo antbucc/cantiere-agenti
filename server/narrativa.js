@@ -10,7 +10,7 @@
 
 import {
   FIELDS, PERSONA_TIPI, MODELLI, PATTERNS, TEST_TIPI, ESITI, OUTPUTS, CRITERI,
-  FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP, PROTO_MODALITA, items, filled, reusers,
+  FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP, PROTO_MODALITA, NASCOSTI, items, filled, reusers,
 } from '../public/js/model.js';
 import { workflowsOf, graphCheck, buildCatalog, readingOrder, isExternal } from '../public/js/grafo-core.js';
 import { protoModel, protoFileName } from '../public/js/prototipo.js';
@@ -24,8 +24,8 @@ export const SEZIONI = [
   { key: 'problema', titolo: 'Il problema e le persone', da: 'Scenario, personas, user stories' },
   { key: 'esperienza', titolo: "L'esperienza che volevamo", da: 'Mockup' },
   { key: 'squadra', titolo: 'La squadra di agenti e il workflow', da: 'Agenti, prompt e versioni, workflow' },
-  { key: 'prova', titolo: 'Il prototipo alla prova', da: 'Prototipo, test' },
-  { key: 'valutazione', titolo: 'Valutazione critica, etica e sostenibilità', da: 'Analisi critica, etica e sostenibilità' },
+  { key: 'prova', titolo: 'Il prototipo alla prova', da: NASCOSTI.has('tests') ? 'Prototipo' : 'Prototipo, test' },
+  { key: 'valutazione', titolo: 'Valutazione critica, etica e sostenibilità', da: NASCOSTI.has('analisi') ? 'Etica e sostenibilità' : 'Analisi critica, etica e sostenibilità' },
   { key: 'imparato', titolo: 'Cosa abbiamo imparato', da: 'Competenze e lezioni' },
 ];
 
@@ -87,7 +87,8 @@ export function capitolo(group, { groups = [group], inBook = false, slug = 'tf' 
   const stories = items(d.stories);
   const agents = items(d.agents);
   const wfs = workflowsOf(d);
-  const tests = items(d.tests);
+  // I capitoli nascosti per ora (model.js) non entrano nel libro.
+  const tests = NASCOSTI.has('tests') ? [] : items(d.tests);
   const titolo = t(d.titolo) || group.name;
   const membri = t(d.membri);
 
@@ -99,8 +100,8 @@ export function capitolo(group, { groups = [group], inBook = false, slug = 'tf' 
     { n: String(stories.length), label: stories.length === 1 ? 'storia d\'uso' : 'storie d\'uso' },
     { n: String(agents.length), label: agents.length === 1 ? 'agente' : 'agenti' },
     { n: String(umani.length), label: umani.length === 1 ? 'persona nel ciclo' : 'persone nel ciclo' },
-    { n: tests.length ? `${passati}/${tests.length}` : '0', label: 'test passati' },
-  ];
+    NASCOSTI.has('tests') ? null : { n: tests.length ? `${passati}/${tests.length}` : '0', label: 'test passati' },
+  ].filter(Boolean);
   if (d.etica?.fascia) numeri.push({ n: (FASCE[d.etica.fascia] || d.etica.fascia).replace(/\s*\(.*\)$/, '').replace(/^Rischio /, ''), label: 'rischio AI Act' });
 
   const sezioni = SEZIONI.map((s) => ({ ...s, blocchi: [] }));
@@ -258,14 +259,14 @@ export function capitolo(group, { groups = [group], inBook = false, slug = 'tf' 
       add('prova', { t: 'box', tono: 'rotto', titolo: `Il test che ci ha insegnato di più (test ${n}, ${(ESITI[rotto.esito] || '').toLowerCase()})`,
         testo: [`Il caso: «${t(rotto.input)}»`, `Ci aspettavamo: ${frase(rotto.atteso)}`, `È successo: ${frase(rotto.ottenuto)}`, t(rotto.note) ? `Che cosa abbiamo cambiato: ${frase(rotto.note)}` : ''].filter(Boolean).join('\n') });
     }
-    if (t(d.testsNote?.correzioni)) add('prova', P(`Dopo i test: ${frase(d.testsNote.correzioni)}`));
+    if (!NASCOSTI.has('tests') && t(d.testsNote?.correzioni)) add('prova', P(`Dopo i test: ${frase(d.testsNote.correzioni)}`));
   }
-  if (!S.prova.length) add('prova', P('Il prototipo e i test non sono ancora stati descritti.'));
+  if (!S.prova.length) add('prova', P(NASCOSTI.has('tests') ? 'Il prototipo non è ancora stato descritto.' : 'Il prototipo e i test non sono ancora stati descritti.'));
 
   // =========================================================================
   // 5 · Valutazione critica, etica e sostenibilità
   // =========================================================================
-  const an = d.analisi || {};
+  const an = NASCOSTI.has('analisi') ? {} : d.analisi || {};
   if (OUTPUTS.some((o) => t(an[o.key]?.caso))) {
     add('valutazione', P('Tre risposte del sistema sono state guardate da vicino, con gli stessi sei criteri: un successo, un fallimento e un caso ambiguo. Il confronto dice più di una media.'),
       { t: 'tabella', colonne: [{ h: 'Criterio', w: .9 }, ...OUTPUTS.map((o) => ({ h: o.label.replace(/^Output \d · /, ''), w: 1.6 }))],

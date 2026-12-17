@@ -102,23 +102,36 @@ export const PUNTI_BADGE = 5;
 export const PUNTI_TAPPA = 10;
 
 /**
- * I capitoli del percorso, nell'ordine del menu. `num` è l'etichetta lunga
- * ("Capitolo 5"), `short` quella breve ("Cap. 5").
+ * Tutti i capitoli, anche quelli nascosti per ora (`nascosto: true`): i dati
+ * restano nel documento, ma non compaiono nel menu né contano nel completamento.
  */
-export const SECTIONS = [
-  { key: 'scenario', n: 1, titolo: 'Scenario', giorno: 'venerdi', tempo: '30 minuti' },
-  { key: 'personas', n: 2, titolo: 'Personas', giorno: 'venerdi', tempo: '20 minuti' },
-  { key: 'stories', n: 3, titolo: 'User stories', giorno: 'venerdi', tempo: '25 minuti' },
-  { key: 'mockup', n: 4, titolo: 'Mockup', giorno: 'venerdi', tempo: '30 minuti' },
-  { key: 'agents', n: 5, titolo: 'Agenti', giorno: 'venerdi', tempo: '25 minuti' },
-  { key: 'prompt', n: 6, titolo: 'Prompt e versioni', giorno: 'venerdi', tempo: '20 minuti' },
-  { key: 'workflow', n: 7, titolo: 'Workflow', giorno: 'sabato', tempo: '45 minuti' },
-  { key: 'prototipo', n: 8, titolo: 'Prototipo', giorno: 'sabato', tempo: '40 minuti' },
-  { key: 'tests', n: 9, titolo: 'Test', giorno: 'sabato', tempo: '40 minuti' },
-  { key: 'analisi', n: 10, titolo: 'Analisi critica', giorno: 'sabato', tempo: '30 minuti' },
-  { key: 'etica', n: 11, titolo: 'Etica e sostenibilità', giorno: 'sabato', tempo: '30 minuti' },
-  { key: 'competenze', n: 12, titolo: 'Competenze e lezioni', giorno: 'sabato', tempo: '20 minuti' },
-].map((s) => ({ ...s, num: `Capitolo ${s.n}`, short: `Cap. ${s.n}` }));
+const TUTTI_I_CAPITOLI = [
+  { key: 'scenario', titolo: 'Scenario', giorno: 'venerdi', tempo: '30 minuti' },
+  { key: 'personas', titolo: 'Personas', giorno: 'venerdi', tempo: '20 minuti' },
+  { key: 'stories', titolo: 'User stories', giorno: 'venerdi', tempo: '25 minuti' },
+  { key: 'mockup', titolo: 'Mockup', giorno: 'venerdi', tempo: '30 minuti' },
+  { key: 'agents', titolo: 'Agenti', giorno: 'venerdi', tempo: '25 minuti' },
+  { key: 'prompt', titolo: 'Prompt e versioni', giorno: 'venerdi', tempo: '20 minuti' },
+  { key: 'workflow', titolo: 'Workflow', giorno: 'sabato', tempo: '45 minuti' },
+  { key: 'prototipo', titolo: 'Prototipo', giorno: 'sabato', tempo: '40 minuti' },
+  { key: 'tests', titolo: 'Test', giorno: 'sabato', tempo: '40 minuti', nascosto: true },
+  { key: 'analisi', titolo: 'Analisi critica', giorno: 'sabato', tempo: '30 minuti', nascosto: true },
+  { key: 'etica', titolo: 'Etica e sostenibilità', giorno: 'sabato', tempo: '30 minuti' },
+  { key: 'competenze', titolo: 'Competenze e lezioni', giorno: 'sabato', tempo: '20 minuti' },
+];
+
+/** Le chiavi dei capitoli nascosti per ora. */
+export const NASCOSTI = new Set(TUTTI_I_CAPITOLI.filter((s) => s.nascosto).map((s) => s.key));
+
+/**
+ * I capitoli del percorso, nell'ordine del menu e numerati di seguito. `num` è
+ * l'etichetta lunga ("Capitolo 5"), `short` quella breve ("Cap. 5").
+ */
+export const SECTIONS = TUTTI_I_CAPITOLI.filter((s) => !s.nascosto)
+  .map((s, i) => ({ ...s, n: i + 1, num: `Capitolo ${i + 1}`, short: `Cap. ${i + 1}` }));
+
+/** "Cap. 9" a partire dalla chiave; null se il capitolo è nascosto. */
+export const capShort = (key) => SECTIONS.find((x) => x.key === key)?.short || null;
 
 /** "Capitolo 5 · Agenti" a partire dalla chiave. */
 export const sectionLabel = (key) => {

@@ -147,7 +147,7 @@ export const FIELD_GUIDE = {
   'pitch.beat.slide': { cosa: 'Cosa vede la platea in questo momento.', buona: "Poche parole: una frase grande, un numero o un'immagine. Non il testo che dite: se la sala legge, non vi ascolta." },
   'pitch.beat.img': { cosa: "Un'immagine per questo momento, al posto di quella che le slide costruiscono dai dati del libro.", buona: "Una foto vera vale più di un'icona: il mockup disegnato, il luogo, la persona (con il suo permesso). Un link https che si apra anche il giorno del pitch." },
   'pitch.beat.chi': { cosa: 'Chi parla in questo momento.', buona: 'Un nome per momento; meglio pochi passaggi di parola, preparati, che tutti a turno.' },
-  'pitch.demo.caso': { cosa: 'Il caso che eseguite nella demo.', buona: "L'input esatto, scelto tra i casi tipici del Capitolo 9 e provato prima: mostra cosa fa il sistema e dove si ferma per una persona." },
+  'pitch.demo.caso': { cosa: 'Il caso che eseguite nella demo.', buona: "L'input esatto, preparato e provato prima con il prototipo: mostra cosa fa il sistema e dove si ferma per una persona." },
   'pitch.demo.pianoB': { cosa: 'Cosa fate se la demo non funziona.', buona: "Un'alternativa pronta (simulazione, registro dell'esecuzione, uno screenshot), chi se ne accorge e cosa dice alla sala." },
   'pitch.coinvolgimento': { cosa: 'Il momento in cui la platea partecipa.', buona: 'Un gesto concreto e breve: una domanda per alzata di mano, la sala che decide nel passo umano della demo, un caso proposto dal pubblico.' },
   'pitch.domande.q': { cosa: 'Una domanda difficile che vi potrebbero fare.', buona: 'Quella che temete di più: su errori, costi, dati personali, posti di lavoro, o «perché serve l\'AI?».' },

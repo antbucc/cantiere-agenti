@@ -14,7 +14,7 @@
 // allineato al capitolo, uguale nel browser (download) e nel libro (export).
 // Modulo ES puro, condiviso tra browser e server.
 
-import { filled, items, PATTERNS, LIVELLI_UMANO, MODELLI, protoWorkflow } from './model.js';
+import { filled, items, PATTERNS, LIVELLI_UMANO, MODELLI, NASCOSTI, protoWorkflow } from './model.js';
 import { workflowsOf, graphOf, graphCheck, topoOrder, resolveAgent, nodeLabel, buildCatalog } from './grafo-core.js';
 
 export { PROTO_MODALITA, protoWorkflow } from './model.js';
@@ -549,10 +549,10 @@ export function casiDaTesto(t) {
   return q.length ? q : filled(t) ? [String(t).trim()] : [];
 }
 
-/** I casi pronti: quelli della demo del pitch, poi i test tipici e al limite del Capitolo 9. */
+/** I casi pronti: quelli della demo del pitch, poi i test tipici e al limite (se il capitolo dei test non è nascosto). */
 export function protoCasi(doc) {
   const demo = casiDaTesto(doc?.pitch?.demo?.caso).map((testo, i, all) => ({ etichetta: `🎤 Demo${all.length > 1 ? ` ${i + 1}` : ''}`, testo }));
-  const tests = items(doc?.tests).map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => filled(t.input) && (t.tipo === 'tipico' || t.tipo === 'limite'))
+  const tests = (NASCOSTI.has('tests') ? [] : items(doc?.tests)).map((t, i) => ({ t, n: i + 1 })).filter(({ t }) => filled(t.input) && (t.tipo === 'tipico' || t.tipo === 'limite'))
     .slice(0, 4).map(({ t, n }) => ({ etichetta: `Test ${n} · ${t.tipo}`, testo: String(t.input).trim() }));
   const visti = new Set();
   return [...demo, ...tests].filter((c) => !visti.has(c.testo) && visti.add(c.testo)).slice(0, 6);

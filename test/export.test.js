@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { groupToMarkdown, bookToMarkdown, cell } from '../server/export.js';
 import { capitolo, SEZIONI, CORSO } from '../server/narrativa.js';
 import { exampleDoc } from '../scripts/seed.js';
+import { NASCOSTI } from '../public/js/model.js';
 
 const group = { id: 'g1', name: 'Esempio · Onboarding', data: exampleDoc };
 const SEI = SEZIONI.map((s) => s.titolo);
@@ -27,7 +28,9 @@ test('le sezioni sono corpose: persone, tabelle, storyboard, workflow, test', ()
   assert.match(md, /\| Prima \| Durante \| Dopo \|/);
   assert.match(md, /```mermaid\nflowchart LR\n/);
   assert.match(md, /n2 -->\|"procedura"\| n3/);
-  assert.match(md, /\| Tipo di test \| Passati \| Parziali \| Falliti \|\n\| --- \| --- \| --- \| --- \|\n\| Tipico \| 1 \| 0 \| 0 \|/);
+  const barre = /\| Tipo di test \| Passati \| Parziali \| Falliti \|\n\| --- \| --- \| --- \| --- \|\n\| Tipico \| 1 \| 0 \| 0 \|/;
+  // il Capitolo dei test, se nascosto, non entra nel libro
+  if (NASCOSTI.has('tests')) assert.doesNotMatch(md, /Tipo di test|test passati/); else assert.match(md, barre);
 });
 
 test('ogni agente ha il prompt completo in un blocco di codice e la storia delle versioni', () => {
@@ -43,7 +46,8 @@ test('il racconto viene da narrativa.js: stessi blocchi del LaTeX', () => {
   const cap = capitolo(group);
   assert.deepEqual(cap.sezioni.map((s) => s.titolo), SEI);
   const tipi = new Set(cap.sezioni.flatMap((s) => s.blocchi.map((b) => b.t)));
-  for (const t of ['p', 'tabella', 'persone', 'storyboard', 'workflow', 'barre']) assert.ok(tipi.has(t), t);
+  for (const t of ['p', 'tabella', 'persone', 'storyboard', 'workflow']) assert.ok(tipi.has(t), t);
+  assert.equal(tipi.has('barre'), !NASCOSTI.has('tests'));
 });
 
 test('le celle non rompono la tabella', () => {

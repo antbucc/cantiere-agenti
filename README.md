@@ -479,7 +479,11 @@ In fondo ci sono sette regole per coinvolgere la platea.
 sopra la pagina, con il caso della demo già scritto e il modello del corso o la simulazione) e **⬇ Scarica l'app del
 prototipo**. L'app del prototipo, ovunque si apra (Capitolo 8, pitch, file scaricato), mostra prima **la scena**: la persona,
 la sua frase, il problema e l'obiettivo dal Capitolo 1. Propone poi i **casi pronti** con un clic: i casi tra «» del campo
-«Il caso che eseguite» del pitch, poi i test tipici e al limite del Capitolo 9.
+«Il caso che eseguite» del pitch (e i test tipici e al limite, quando il capitolo dei test è visibile).
+
+> **Per ora i capitoli «Test» e «Analisi critica» sono nascosti**: non compaiono nel menu, non contano nel
+> completamento, non entrano nel libro né negli spunti del pitch, e i capitoli dopo si rinumerano (Etica è il 9,
+> Competenze il 10). I dati restano nel database. Per rimetterli basta togliere `nascosto: true` in `public/js/model.js`.
 
 **Sul palco:**
 - **▶ Prova con le slide** / **⬇ Scarica le slide con il prototipo**: un solo file `pitch-<task-force>.html`, che si apre
