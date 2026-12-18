@@ -75,6 +75,14 @@ export function protoModel(group, { groups = [group], workflowId } = {}) {
   const usedN = new Set();
   const keyOf = new Map();
   const avvisi = [];
+  const documenti = new Map(); // «gruppo/id» → { key, nome, testo }: l'archivio simulato che gli agenti consultano
+  const usedD = new Set();
+  /** I documenti dell'archivio che l'agente può leggere (le spunte nel Capitolo 5). */
+  const docsDi = (a, docDi, gid) => items(docDi?.documenti).filter((d) => a.documenti?.[d.id] && (filled(d.nome) || filled(d.testo))).map((d) => {
+    const ref = `${gid}/${d.id}`;
+    if (!documenti.has(ref)) documenti.set(ref, { key: unique(usedD, slugId(d.nome, 'documento')), nome: (d.nome || 'Documento senza nome').trim(), testo: (d.testo || '').trim() });
+    return documenti.get(ref).key;
+  });
 
   for (const n of order) {
     const nome = nodeLabel(n, ...ctx);
@@ -105,6 +113,7 @@ export function protoModel(group, { groups = [group], workflowId } = {}) {
             ricostruito: p.ricostruito,
             regole: a.regole || '',
             passaMano: a.umano || '',
+            documenti: docsDi(a, r.external ? r.group?.data : doc, r.external ? r.group?.id : group.id),
           });
         }
         nodo.agente = agenti.get(ref).key;
@@ -115,10 +124,16 @@ export function protoModel(group, { groups = [group], workflowId } = {}) {
     }
     nodi.push(nodo);
   }
+  // anche i documenti che nessun agente legge: si vede che lì rispondono solo le persone
+  for (const d of items(doc.documenti)) {
+    const ref = `${group.id}/${d.id}`;
+    if (!documenti.has(ref) && (filled(d.nome) || filled(d.testo))) documenti.set(ref, { key: unique(usedD, slugId(d.nome, 'documento')), nome: (d.nome || 'Documento senza nome').trim(), testo: (d.testo || '').trim() });
+  }
+  const ordDoc = new Map(items(doc.documenti).map((d, i) => [`${group.id}/${d.id}`, i]));
   const frecce = edges.map((e) => ({ da: keyOf.get(e.da), a: keyOf.get(e.a), condizione: (e.condizione || '').trim(), ritorno: Boolean(e.ritorno) }));
   const check = graphCheck(wf, { doc, catalog, groupId: group.id });
   for (const c of check.checks.filter((x) => !x.ok)) avvisi.unshift(`Verifica del grafo: ${c.label.toLowerCase()} — non ancora.${c.detail ? ' ' + c.detail + '.' : ''}`);
-  return { wf, agenti: [...agenti.values()], nodi, frecce, avvisi, check };
+  return { wf, agenti: [...agenti.values()], nodi, frecce, avvisi, check, documenti: [...documenti.entries()].sort(([a], [b]) => (ordDoc.get(a) ?? 1e9) - (ordDoc.get(b) ?? 1e9)).map(([, d]) => d) };
 }
 
 // ---------------------------------------------------------------------------
@@ -221,13 +236,50 @@ def messaggio_per(nodo, prodotto):
     return testo
 
 
+VUOTE = set("che chi per con non una uno del dei gli nel nei sul sui dal dai mio mia tuo suo sua sei sto due tre poi già qui ciao alla alle allo anche ancora avere come con cosa dalla dalle dello della delle degli dove essere fare hanno ogni oppure perché però per più quale quando questo questa quello sono stato sulla sulle tutti tutto vorrei voglio grazie buongiorno salve".split())
+
+
+def parole(testo):
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFD", (testo or "").lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return {w[:6] for w in re.split(r"[^a-z0-9]+", t) if len(w) >= 3 and w not in VUOTE}
+
+
+def cerca_documenti(agente, testo, massimo=3):
+    """I documenti dell'archivio che l'agente può leggere con più parole in comune con il caso (il nome conta triplo)."""
+    tutti = [dict(DOCUMENTI[k], key=k) for k in (agente or {}).get("documenti", []) if k in DOCUMENTI]
+    if len(tutti) <= 1:
+        return tutti
+    q = parole(testo)
+    insiemi = [(parole(d["nome"]), parole(d["testo"])) for d in tutti]
+    # contano solo le parole distintive: quelle che stanno in al più metà dei documenti
+    distintive = {w for w in q if 2 * sum(1 for n, t in insiemi if w in n or w in t) <= len(tutti)}
+    tutti_punti = [(3 * len(n & distintive) + len((t - n) & distintive), i, d) for i, ((n, t), d) in enumerate(zip(insiemi, tutti))]
+    meglio = max(p for p, _, _ in tutti_punti)
+    punti = [(-p, i, d) for p, i, d in tutti_punti if p >= 2 and p * 2 >= meglio]
+    scelti = sorted(sorted(punti)[:massimo], key=lambda x: x[1])
+    return [d for _, _, d in scelti]
+
+
 def esegui_agente(nodo, prodotto, usa_modello):
     n = NODI[nodo]
     agente = AGENTI.get(n["agente"]) if n["agente"] else None
     messaggio = messaggio_per(nodo, prodotto)
-    scrivi("\n-- Agente: " + n["nome"] + (" (socratico)" if agente and agente["socratico"] else ""))
+    scrivi("\n-- Agente: " + n["nome"] + (" (socratico)" if agente and agente["socratico"] else "") + " · lavoro dell'AI")
     if n["nota"]:
         scrivi("   " + n["nota"])
+    consulta = ""
+    if agente and agente.get("documenti"):
+        letti = cerca_documenti(agente, messaggio)
+        if letti:
+            scrivi("   Consulta l'archivio: " + ", ".join(d["nome"] for d in letti))
+            messaggio += "\n\nDocumenti dall'archivio del sistema (rispondi solo con quello che c'è scritto qui; se una cosa non c'è, dillo):\n\n" + "\n\n".join("[" + d["nome"] + "]\n" + d["testo"] for d in letti)
+        else:
+            scrivi("   Consulta l'archivio: nessun documento su questo caso")
+            messaggio += "\n\nNell'archivio del sistema non c'è nessun documento su questo caso: non inventare, dillo e passa la mano a una persona."
+        consulta = "**Consulta l'archivio:** " + (", ".join(d["nome"] for d in letti) or "nessun documento utile") + "\n\n"
     if usa_modello and agente:
         scrivi("   ...sto chiedendo al modello")
         try:
@@ -241,7 +293,7 @@ def esegui_agente(nodo, prodotto, usa_modello):
             scrivi("   Il suo prompt comincia così: «" + agente["prompt"].splitlines()[0][:100] + "»")
         risposta = chiedi("   Simulazione: scrivete la risposta che darebbe " + n["nome"] + ": ")
     scrivi("   -> " + risposta.replace("\n", "\n     "))
-    annota("Agente · " + n["nome"], "**Riceve**\n\n" + messaggio + "\n\n**Risponde**\n\n" + risposta)
+    annota("Agente · " + n["nome"], consulta + "**Riceve**\n\n" + messaggio + "\n\n**Risponde**\n\n" + risposta)
     return risposta
 
 
@@ -449,6 +501,7 @@ export function protoPython(group, { groups = [group], workflowId, data = new Da
       `        "taglia": ${JSON.stringify(MODELLI[a.taglia] || a.taglia || '')},  # taglia scelta nel Capitolo 5`,
       `        "temperatura": ${pyNum(a.temperatura)},`,
       `        "prompt": ${py(a.prompt)},`,
+      `        "documenti": ${JSON.stringify(a.documenti || [])},  # cosa può leggere nell'archivio (Capitolo 5)`,
       '    },',
     ].join('\n');
   });
@@ -473,6 +526,12 @@ export function protoPython(group, { groups = [group], workflowId, data = new Da
     '',
     'AGENTI = {',
     agenti.join('\n\n'),
+    '}',
+    '',
+    '# L\'archivio del sistema (Capitolo 5), simulato: gli agenti ci cercano le risposte.',
+    '# Nel sistema vero questi testi arriverebbero dal gestionale, sempre aggiornati.',
+    'DOCUMENTI = {',
+    ...m.documenti.map((d) => `    ${JSON.stringify(d.key)}: {"nome": ${JSON.stringify(d.nome)}, "testo": ${py(d.testo)}},`),
     '}',
     '',
     '# =============================================================================',
@@ -508,7 +567,7 @@ export function protoData(group, { groups = [group], workflowId } = {}) {
   const titoloParte = filled(doc.titolo) ? doc.titolo.trim() : group.name;
   // taglia, regole e «passa la mano»: l'app li mostra sotto ogni passo, per i costi e per l'etica
   const agenti = Object.fromEntries(m.agenti.map((a) => [a.key, { nome: a.nome, socratico: a.socratico, temperatura: a.temperatura, prompt: a.prompt, origine: a.origine,
-    taglia: a.taglia || 'medio', regole: corto(a.regole, 240), passaMano: corto(a.passaMano, 200) }]));
+    taglia: a.taglia || 'medio', regole: corto(a.regole, 240), passaMano: corto(a.passaMano, 200), ruolo: corto(a.ruolo, 200), documenti: a.documenti }]));
   return {
     titolo: `${titoloParte} · ${m.wf.nome || 'Workflow'}`,
     titoloParte,
@@ -519,6 +578,7 @@ export function protoData(group, { groups = [group], workflowId } = {}) {
     nodi: m.nodi.map(({ key, tipo, nome, agente, livello, nota, x, y }) => ({ key, tipo, nome, agente, livello, nota, x, y })),
     frecce: m.frecce,
     avvisi: m.avvisi,
+    documenti: m.documenti, // l'archivio del sistema (simulato): gli agenti ci cercano le risposte
     scena: protoScena(doc),
     casi: protoCasi(doc),
     app: protoApp(doc),

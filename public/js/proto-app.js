@@ -138,6 +138,32 @@ const STILE = `
 .pa-badge { padding: 1px 7px; border-radius: 99px; background: var(--pa-rosso); color: #fff; font-size: .7rem; font-weight: 700; }
 .pa-storia { margin: 6px 0 0; padding-left: 20px; color: var(--pa-muted); font-size: .8rem; }
 .pa-storia[hidden] { display: none; }
+.pa-archivio { position: relative; flex: none; max-height: 22vh; overflow-y: auto; padding: 8px 14px; border-bottom: 1px solid var(--pa-linea); background: var(--pa-carta-2); font-size: .84rem; }
+.pa-archivio[hidden] { display: none; }
+.pa-archivio > summary { cursor: pointer; font-weight: 700; color: var(--pa-ink); }
+.pa-archivio > summary small { font-weight: 400; color: var(--pa-muted); }
+.pa-archivio ul { list-style: none; margin: 6px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pa-doc { border: 1px solid var(--pa-linea); border-radius: 10px; background: var(--pa-carta); padding: 4px 9px; transition: box-shadow .3s, border-color .3s; }
+.pa-doc summary { cursor: pointer; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pa-doc .pa-text { font-size: .8rem; }
+.pa-doc.letto { border-color: var(--pa-primario); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pa-primario) 35%, transparent); }
+.pa-doc .chi { font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--pa-primario) 14%, var(--pa-carta)); color: var(--pa-primario); }
+.pa-ruoli { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 6px; }
+.pa-ruoli > div { border-radius: 12px; padding: 8px 10px; font-size: .84rem; }
+.pa-ruoli .ai { background: color-mix(in srgb, var(--pa-primario) 9%, var(--pa-carta)); }
+.pa-ruoli .persone { background: color-mix(in srgb, var(--pa-giallo) 14%, var(--pa-carta)); }
+.pa-ruoli h4 { margin: 0 0 4px; font-size: .86rem; }
+.pa-ruoli ul { margin: 0; padding-left: 18px; }
+.pa-ruoli li { margin: 3px 0; }
+.pa-ruoli small { display: block; color: var(--pa-muted); }
+.pa-chi { font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
+.pa-chi.ai { background: color-mix(in srgb, var(--pa-primario) 15%, var(--pa-carta)); color: var(--pa-primario); }
+.pa-chi.umano { background: color-mix(in srgb, var(--pa-giallo) 30%, var(--pa-carta)); color: var(--pa-ink); }
+.pa-fonti { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--pa-primario); font-size: .84rem; }
+.pa-fonti.nessuna { border-color: var(--pa-rosso); }
+.pa-msg.umano { align-self: flex-start; background: color-mix(in srgb, var(--pa-giallo) 18%, var(--pa-carta)); border: 1px solid color-mix(in srgb, var(--pa-giallo) 60%, var(--pa-linea)); border-bottom-left-radius: 4px; }
+.pa-msg.umano .who { color: var(--pa-ink); }
+.pa-msg .firma { display: block; margin-top: 5px; font-size: .68rem; color: var(--pa-muted); }
 .pa-field-label { margin: 8px 0 0; font-size: .76rem; font-weight: 700; color: var(--pa-muted); }
 /* la guida «cosa fare adesso», l'avviso sulla modalità, costi ed etica di ogni passo */
 .pa-avviso { padding: 8px 16px; font-size: .86rem; background: color-mix(in srgb, var(--pa-giallo) 20%, var(--pa-carta)); border-bottom: 1px solid var(--pa-linea); }
@@ -193,6 +219,39 @@ export const datiPersonali = (t) => DATI_PERSONALI.filter(([, re]) => re.test(St
 export const MAX_GIRI = 3;
 const SCELTA_SISTEMA = 'Scegli la strada giusta in un workflow. Rispondi solo con un numero.';
 
+// ---------------------------------------------------------------------------
+// L'archivio del sistema (simulato): i documenti che gli agenti consultano
+// ---------------------------------------------------------------------------
+
+const VUOTE = new Set('che chi per con non una uno del dei gli nel nei sul sui dal dai mio mia tuo suo sua sei sto due tre poi già qui ciao alla alle allo anche ancora avere come con cosa dalla dalle dello della delle degli dove essere fare hanno ogni oppure perché però per più quale quando questo questa quello sono stato sulla sulle tutti tutto vorrei voglio grazie buongiorno salve'.split(' '));
+const parole = (t) => new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !VUOTE.has(w)).map((w) => w.slice(0, 6))); // radice grezza: «magazziniere» ≈ «magazzino»
+
+/**
+ * Quali documenti dell'archivio legge un agente per questo caso: quelli che può leggere
+ * (le spunte del Capitolo 5) che hanno più parole distintive in comune con ciò che riceve; il nome conta triplo.
+ * Al più `max` documenti. Se ne può leggere uno solo, lo legge sempre.
+ */
+export function cercaDocumenti(D, ag, testo, max = 3) {
+  const tutti = (ag?.documenti || []).map((k) => (D.documenti || []).find((d) => d.key === k)).filter(Boolean);
+  if (tutti.length <= 1) return tutti;
+  const q = parole(testo);
+  // contano solo le parole distintive: quelle che stanno in al più metà dei documenti (non «orari», «corso», «2027»…)
+  const insiemi = tutti.map((d) => ({ nome: parole(d.nome), testo: parole(d.testo) }));
+  const quanti = (w) => insiemi.filter((x) => x.nome.has(w) || x.testo.has(w)).length;
+  const distintiva = (w) => q.has(w) && quanti(w) * 2 <= tutti.length;
+  const punti = (d, i) => {
+    let p = 0;
+    for (const w of insiemi[i].nome) if (distintiva(w)) p += 3;
+    for (const w of insiemi[i].testo) if (distintiva(w) && !insiemi[i].nome.has(w)) p += 1;
+    return p;
+  };
+  const conPunti = tutti.map((d, i) => ({ d, i, p: punti(d, i) }));
+  const meglio = Math.max(...conPunti.map((x) => x.p));
+  return conPunti.filter((x) => x.p >= 2 && x.p * 2 >= meglio) // solo quelli pertinenti quanto il migliore, o quasi
+    .sort((a, b) => b.p - a.p || a.i - b.i).slice(0, max).sort((a, b) => a.i - b.i).map((x) => x.d);
+}
+
 const etichetta = (f, NODI) => f.condizione || `${f.ritorno ? 'torna a ' : 'avanti verso '}${NODI[f.a].nome}`;
 
 /**
@@ -200,7 +259,8 @@ const etichetta = (f, NODI) => f.condizione || `${f.ritorno ? 'torna a ' : 'avan
  *   input(nodo) → testo · agente(nodo, agente, messaggio) → testo
  *   umano(nodo, arriva, bozza) → { testo, approvato, nota }  (approva: `testo` è la bozza corretta, se cambiata)
  *   scegli(nodo, etichette, risultato) → indice · modello({ tipo, agente, sistema, messaggio, temperatura }) → testo (o null)
- *   entra(key), ritorno(freccia), uscita(nodo, finale, percorso, perPersona), frecce(scelte)  (facoltativi, per l'interfaccia)
+ *   entra(key), ritorno(freccia), uscita(nodo, finale, percorso, perPersona, daChi), frecce(scelte)  (facoltativi, per l'interfaccia)
+ *   documenti(nodo, letti, agente)  (facoltativo: l'agente ha consultato l'archivio del sistema)
  *   chiediAllaPersona(nodo, domanda) → risposta  (facoltativo: la domanda di un agente socratico arriva davvero alla persona)
  * `perPersona` è ciò che la persona riceve: l'ultimo testo di un agente che non è socratico né critico
  * (un critico ha una freccia di ritorno), oppure il testo corretto o la decisione di un umano.
@@ -219,6 +279,7 @@ export async function runWorkflow(D, io) {
   let modelloUsato = null;
   let finale = '';
   let perPersona = '';
+  let daChi = { tipo: 'nessuno' }; // chi ha scritto ciò che la persona riceve: un agente (e chi l'ha controllato) o una persona
   const critici = new Set(FRECCE.filter((f) => f.ritorno).map((f) => f.da));
   const annota = (titolo, testo) => righe.push(`### ${titolo}\n\n${String(testo || '').trim() || '(vuoto)'}\n`);
   const entrate = (k) => FRECCE.filter((f) => f.a === k && f.da in prodotto && NODI[f.da].tipo !== 'ingresso')
@@ -280,7 +341,14 @@ export async function runWorkflow(D, io) {
       annota(`Ingresso · ${n.nome}`, testo);
     } else if (n.tipo === 'agente') {
       const ag = n.agente ? D.agenti[n.agente] : null;
-      const messaggio = messaggioPer(k);
+      let messaggio = messaggioPer(k);
+      const letti = cercaDocumenti(D, ag, messaggio);
+      if (ag?.documenti?.length) {
+        io.documenti?.(n, letti, ag);
+        messaggio += letti.length
+          ? `\n\nDocumenti dall'archivio del sistema (rispondi solo con quello che c'è scritto qui; se una cosa non c'è, dillo):\n\n${letti.map((d) => `[${d.nome}]\n${d.testo}`).join('\n\n')}`
+          : '\n\nNell\'archivio del sistema non c\'è nessun documento su questo caso: non inventare, dillo e passa la mano a una persona.';
+      }
       let risposta = null;
       if (ag && io.modello) {
         try {
@@ -299,8 +367,10 @@ export async function runWorkflow(D, io) {
         prodotto[k] = `${risposta}\n\nRisposta della persona: ${r}`;
       } else if (!ag?.socratico && !critici.has(k)) {
         perPersona = risposta;
+        daChi = { tipo: 'ai', nome: n.nome, controlli: [], corretto: '', fonti: letti.map((d) => d.nome) };
       }
-      annota(`Agente · ${n.nome}`, `**Riceve**\n\n${messaggio}\n\n**Risponde**\n\n${risposta}${dallaPersona}`);
+      const consulta = ag?.documenti?.length ? `**Consulta l'archivio:** ${letti.length ? letti.map((d) => d.nome).join(', ') : 'nessun documento utile'}\n\n` : '';
+      annota(`Agente · ${n.nome}`, `${consulta}**Riceve**\n\n${messaggio}\n\n**Risponde**\n\n${risposta}${dallaPersona}`);
     } else if (n.tipo === 'umano') {
       const arriva = entrate(k).join('\n\n') || prodotto._input || '';
       const livello = n.livello || 'approva';
@@ -311,11 +381,12 @@ export async function runWorkflow(D, io) {
         annota(`Umano · ${n.nome} (informato)`, arriva);
       } else if (livello === 'decide') {
         prodotto[k] = `Decisione di ${n.nome}: ${r.testo || '(nessuna)'}`;
-        if (r.testo) perPersona = prodotto[k];
+        if (r.testo) { perPersona = r.testo; daChi = { tipo: 'umano', nome: n.nome }; }
         annota(`Umano · ${n.nome} (decide)`, `**Arriva**\n\n${arriva}\n\n**Decisione**\n\n${r.testo || ''}`);
       } else {
         const corretto = approvato && r.testo && r.testo.trim() !== perPersona.trim() ? r.testo.trim() : '';
         if (corretto) perPersona = corretto;
+        if (approvato && daChi.tipo === 'ai') { if (corretto) daChi.corretto = n.nome; else daChi.controlli.push(n.nome); }
         prodotto[k] = approvato ? `Approvato da ${n.nome}${corretto ? `, con correzioni:\n${corretto}` : ''}` : `Non approvato da ${n.nome}${r.nota ? `: ${r.nota}` : ''}`;
         annota(`Umano · ${n.nome} (approva)`, `**Arriva**\n\n${arriva}\n\n**Esito:** ${approvato ? 'approvato' : `NON approvato${r.nota ? `: ${r.nota}` : ''}`}${corretto ? `\n\n**Testo corretto**\n\n${corretto}` : ''}`);
       }
@@ -327,7 +398,7 @@ export async function runWorkflow(D, io) {
         if (key && key in prodotto && !visti.includes(key)) visti.push(key);
       }
       finale = visti.map((x) => `[${NODI[x].nome}]\n${prodotto[x]}`).join('\n\n') || prodotto._input || '';
-      io.uscita?.(n, finale, [...percorso], perPersona);
+      io.uscita?.(n, finale, [...percorso], perPersona, daChi);
       annota(`Uscita · ${n.nome}`, `${finale}\n\nPercorso: ${percorso.join(' -> ')}`);
       continue;
     }
@@ -348,7 +419,7 @@ export async function runWorkflow(D, io) {
     `- Modalità: ${modelloUsato ? `modello ${modelloUsato}` : 'simulazione'}`,
     `- Passi eseguiti: ${passi}`,
     `- Chiamate al modello: ${chiamate}`, ''];
-  return { registro: `${testa.join('\n')}\n${righe.join('\n')}`, passi, chiamate, percorso, finale, perPersona, modello: modelloUsato };
+  return { registro: `${testa.join('\n')}\n${righe.join('\n')}`, passi, chiamate, percorso, finale, perPersona, daChi, modello: modelloUsato };
 }
 
 // ---------------------------------------------------------------------------
@@ -519,6 +590,9 @@ export function mountProtoApp(root, D, opts = {}) {
   }
 
   const graphBox = el('section', { class: 'pa-graph', 'aria-label': 'Grafo del workflow' });
+  // L'archivio del sistema (simulato): i documenti «nel back» dove gli agenti cercano le risposte
+  const archivio = el('details', { class: 'pa-archivio', open: true, hidden: !(D.documenti || []).length, 'aria-label': 'Archivio del sistema' });
+  const lettoriDi = (key) => Object.values(D.agenti || {}).filter((a) => (a.documenti || []).includes(key)).map((a) => a.nome);
   const run = el('section', { class: 'pa-run', 'aria-live': 'polite' });
   const phoneCol = el('section', { class: 'pa-col pa-col-phone', 'aria-label': 'Lo schermo della persona' });
   const deskCol = el('section', { class: 'pa-col pa-col-desks', 'aria-label': 'Le scrivanie delle persone nel ciclo' });
@@ -548,7 +622,7 @@ export function mountProtoApp(root, D, opts = {}) {
         opts.chiudi ? el('button', { class: 'pa-btn', type: 'button', 'aria-label': 'Chiudi', onclick: opts.chiudi }, '✕') : null)),
     setOllama, setClaude, setOpenai, avviso, guidaBar,
     el('div', { class: 'pa-body' }, phoneCol, deskCol,
-      el('div', { class: 'pa-back' }, el('p', { class: 'pa-col-title pa-col pa-back-title' }, '⚙️ Dietro le quinte'), graphBox, el('div', { class: 'pa-scroll' }, run))));
+      el('div', { class: 'pa-back' }, el('p', { class: 'pa-col-title pa-col pa-back-title' }, '⚙️ Dietro le quinte'), graphBox, archivio, el('div', { class: 'pa-scroll' }, run))));
   root.replaceChildren(pa);
   aggiornaSet();
   function aggiornaVista() {
@@ -666,7 +740,7 @@ export function mountProtoApp(root, D, opts = {}) {
         const body = el('div', {}, el('p', { class: 'pa-vuoto' }, 'Niente da fare per ora.'));
         const storia = el('ol', { class: 'pa-storia', hidden: true });
         const box = el('div', { class: 'pa-card umano pa-desk' },
-          el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chip' }, LIVELLI[n.livello || 'approva'] || n.livello)),
+          el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chi umano' }, 'persona'), el('span', { class: 'pa-chip' }, LIVELLI[n.livello || 'approva'] || n.livello)),
           n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, body, storia);
         desks[n.key] = { box, body, storia };
         return box;
@@ -684,7 +758,7 @@ export function mountProtoApp(root, D, opts = {}) {
         d.body.replaceChildren(el('p', { class: 'pa-vuoto' }, 'Niente da fare per ora.'));
         d.storia.hidden = false;
         d.storia.append(el('li', {}, riassunto));
-        add(el('p', { class: 'pa-line' }, `🧑 ${n.nome}: ${riassunto}`));
+        add(el('p', { class: 'pa-line' }, `🧑 ${n.nome} (persona): ${riassunto}`));
         resolve(v);
       };
       const livello = n.livello || 'approva';
@@ -719,6 +793,29 @@ export function mountProtoApp(root, D, opts = {}) {
     return { chi, msg, componi, fase, lavora, compose, stato: (t) => status.replaceChildren(t) };
   }
 
+  /** «Chi fa cosa»: il lavoro dell'AI e quello delle persone, prima di cominciare. */
+  function ruoli() {
+    const usati = [...new Set(D.nodi.filter((n) => n.tipo === 'agente' && n.agente).map((n) => n.agente))].map((k) => D.agenti[k]).filter(Boolean);
+    const umani = D.nodi.filter((n) => n.tipo === 'umano');
+    const nomeDoc = (k) => D.documenti?.find((d) => d.key === k)?.nome;
+    return el('div', { class: 'pa-card pa-chi-fa' },
+      el('h3', {}, '👥 Chi fa cosa in questo workflow'),
+      el('div', { class: 'pa-ruoli' },
+        el('div', { class: 'ai' }, el('h4', {}, '🤖 Il lavoro dell\'AI'),
+          usati.length ? el('ul', {}, usati.map((a) => el('li', {}, el('b', {}, a.nome), a.socratico ? ' (socratico: fa domande, non dà risposte)' : '',
+            a.ruolo ? el('small', {}, a.ruolo) : null,
+            (a.documenti || []).length ? el('small', {}, `📄 Legge: ${a.documenti.map(nomeDoc).filter(Boolean).join(', ')}`) : el('small', {}, '📄 Non legge nessun documento: lavora solo con ciò che riceve'),
+            a.regole ? el('small', {}, `⛔ ${a.regole}`) : null)))
+            : el('p', { class: 'pa-note' }, 'Nessun agente.'),
+          el('small', { style: 'margin-top:6px' }, 'Prepara, cerca e scrive bozze. Non decide e non firma: quando non sa, passa la mano.')),
+        el('div', { class: 'persone' }, el('h4', {}, '🧑 Il lavoro delle persone'),
+          umani.length ? el('ul', {}, umani.map((n) => el('li', {}, el('b', {}, n.nome), ` ${LIVELLI[n.livello || 'approva'] || n.livello}`,
+            el('small', {}, n.nota || { approva: 'Controlla la bozza dell\'AI, la corregge e decide se mandarla.', decide: 'Decide al posto dell\'AI: la scelta è sua.', informato: 'Viene informata/o: non blocca, ma sa cosa succede.' }[n.livello || 'approva']))))
+            : el('p', { class: 'pa-note' }, 'Nessuna persona nel ciclo: chi risponde se l\'AI sbaglia?'),
+          el('small', { style: 'margin-top:6px' }, 'Le persone decidono, si prendono la responsabilità e parlano con chi ha casi difficili. In questa demo le fate voi.'))),
+      (D.documenti || []).length ? el('p', { class: 'pa-note', style: 'margin:8px 0 0' }, `🗄️ L'archivio del sistema ha ${D.documenti.length} documenti (lo vedete qui sopra, simulato): gli agenti rispondono con quello che c'è scritto lì, non con quello che "sanno".`) : null);
+  }
+
   async function avvia() {
     corsa += 1;
     const questa = corsa;
@@ -733,8 +830,19 @@ export function mountProtoApp(root, D, opts = {}) {
         D.scena.problema ? el('p', {}, el('b', {}, 'Il problema: '), D.scena.problema) : null,
         D.scena.obiettivo ? el('p', {}, el('b', {}, 'Cosa vogliamo: '), D.scena.obiettivo) : null));
     }
+    const docEl = {};
+    archivio.replaceChildren(el('summary', {}, '🗄️ Archivio del sistema ', el('small', {}, `· simulato · ${(D.documenti || []).length} documenti: è qui che gli agenti cercano le risposte`)),
+      el('ul', {}, (D.documenti || []).map((d) => {
+        const chi = el('span', { class: 'chi', hidden: true });
+        const box = el('li', { class: 'pa-doc' }, el('details', {}, el('summary', {}, `${lettoriDi(d.key).length ? '📄' : '🔒'} ${d.nome}`, chi),
+          el('p', { class: 'pa-note', style: 'margin:4px 0 0' }, lettoriDi(d.key).length ? `🤖 Lo può leggere: ${lettoriDi(d.key).join(', ')}` : '🧑 Nessun agente lo legge: lo usano solo le persone'), textBox(d.testo)));
+        docEl[d.key] = { box, chi, da: [] };
+        return box;
+      })));
+    run.append(ruoli());
     const mai = new Promise(() => {});
     let simCard = null;
+    let fontiDi = null; // i documenti consultati dall'agente al lavoro
     passo = 0;
     const conto = { chiamate: 0, inTok: 0, outTok: 0, euro: 0 };
     const etica = { pii: [], umani: 0, ritorni: 0 };
@@ -754,6 +862,15 @@ export function mountProtoApp(root, D, opts = {}) {
         ag?.regole ? el('div', {}, `⚖️ Regole e limiti: ${ag.regole}`) : null,
         ag?.passaMano ? el('div', {}, `🧑 Passa la mano a una persona: ${ag.passaMano}`) : null);
     };
+    /** Le fonti di una risposta: i documenti dell'archivio che l'agente ha letto. */
+    const fonti = (ag) => {
+      if (!ag?.documenti?.length) return null;
+      const f = fontiDi || [];
+      fontiDi = null;
+      return f.length
+        ? el('div', { class: 'pa-fonti' }, el('b', {}, '📄 Ha consultato: '), f.map((d) => d.nome).join(', '), el('span', { class: 'pa-note' }, ' · li trovate in «Cosa riceve» e nell\'archivio'))
+        : el('div', { class: 'pa-fonti nessuna' }, '📄 Nessun documento dell\'archivio parla di questo caso: se l\'agente risponde lo stesso, sta inventando?');
+    };
     const conGuida = (testo, card) => { guida(testo, card); return card; };
     const avvisaDati = (testo) => {
       const pii = datiPersonali(testo);
@@ -772,6 +889,23 @@ export function mountProtoApp(root, D, opts = {}) {
         if (n.tipo === 'agente' && modo !== 'simulazione') guida(`⚙️ «${n.nome}» sta lavorando con ${nomeModello()}: aspettate qualche secondo, non serve fare nulla.`);
       },
       frecce: (fs) => vivo() && fs.forEach((f) => g.used(f)),
+      documenti: (n, letti) => {
+        if (!vivo()) return;
+        fontiDi = letti;
+        for (const v of Object.values(docEl)) v.box.classList.remove('letto');
+        for (const d of letti) {
+          const v = docEl[d.key];
+          if (!v) continue;
+          if (!v.da.includes(n.nome)) v.da.push(n.nome);
+          v.chi.hidden = false;
+          v.chi.textContent = `letto da ${v.da.join(', ')}`;
+          v.box.classList.add('letto');
+        }
+        archivio.open = true;
+        const primo = letti.length ? docEl[letti[0].key]?.box : null;
+        if (primo) requestAnimationFrame(() => { archivio.scrollTop = primo.offsetTop - 34; });
+        add(el('p', { class: 'pa-line' }, letti.length ? `🗄️ ${n.nome} cerca nell'archivio e trova: ${letti.map((d) => d.nome).join(', ')}` : `🗄️ ${n.nome} cerca nell'archivio ma non trova niente su questo caso`));
+      },
       nota: (t) => vivo() && add(el('p', { class: 'pa-line' }, t)),
       ritorno: (f, nodo) => { if (!vivo()) return; etica.ritorni += 1; add(el('p', { class: 'pa-line' }, `↺ Si torna a ${nodo.nome}`)); },
       nomeModello,
@@ -821,8 +955,9 @@ export function mountProtoApp(root, D, opts = {}) {
         const ta = el('textarea', { placeholder: `Cosa risponderebbe ${n.nome}? Seguite il suo prompt.`, 'aria-label': `Risposta di ${n.nome}` });
         const go = () => { if (ta.value.trim()) done(ta.value.trim()); else ta.focus(); };
         card.append(
-          el('h3', {}, `🤖 ${n.nome}`, el('span', { class: 'pa-chip' }, 'simulazione'), ag?.socratico ? el('span', { class: 'pa-chip' }, 'socratico') : null),
+          el('h3', {}, `🤖 ${n.nome}`, el('span', { class: 'pa-chi ai' }, 'lavoro dell\'AI'), el('span', { class: 'pa-chip' }, 'simulazione'), ag?.socratico ? el('span', { class: 'pa-chip' }, 'socratico') : null),
           n.nota ? el('p', { class: 'pa-note' }, n.nota) : null,
+          fonti(ag),
           el('details', { open: true }, el('summary', {}, 'Cosa riceve'), textBox(messaggio)),
           ag ? el('details', {}, el('summary', {}, 'Il suo prompt'), textBox(ag.prompt, true)) : el('p', { class: 'pa-note' }, 'Questo nodo non ha un agente.'),
           ta, el('div', { class: 'pa-actions' }, el('button', { class: 'pa-btn primary', type: 'button', onclick: go }, 'Invia la risposta')));
@@ -838,8 +973,8 @@ export function mountProtoApp(root, D, opts = {}) {
           simCard = null;
           return;
         }
-        add(el('div', { class: 'pa-card agente' }, el('h3', {}, `🤖 ${n.nome}`, el('span', { class: 'pa-chip' }, nomeModello())),
-          n.nota ? el('p', { class: 'pa-note' }, n.nota) : null,
+        add(el('div', { class: 'pa-card agente' }, el('h3', {}, `🤖 ${n.nome}`, el('span', { class: 'pa-chi ai' }, 'lavoro dell\'AI'), el('span', { class: 'pa-chip' }, nomeModello())),
+          n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, fonti(ag),
           el('details', {}, el('summary', {}, 'Cosa riceve'), textBox(messaggio)), el('p', { class: 'pa-reply-label' }, 'Risponde'), el('div', { class: 'pa-reply' }, testo),
           attivita(n, ag, messaggio, testo, misure[n.agente] || null)));
         delete misure[n.agente];
@@ -857,7 +992,7 @@ export function mountProtoApp(root, D, opts = {}) {
       } : undefined,
       umano: (n, arriva, bozza) => (!vivo() ? mai : (etica.umani += 1, app) ? app.lavora(n, arriva, bozza) : attendi((done) => {
         const livello = n.livello || 'approva';
-        const head = [el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chip' }, LIVELLI[livello] || livello)),
+        const head = [el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chi umano' }, 'lavoro di una persona'), el('span', { class: 'pa-chip' }, LIVELLI[livello] || livello)),
           n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, el('p', { class: 'pa-note' }, '⚖️ Punto di controllo umano: qui decide una persona, non il modello.'),
           el('details', { open: true }, el('summary', {}, 'Cosa arriva'), textBox(arriva))];
         const testoGuida = (GUIDA_UMANO[livello] || GUIDA_UMANO.approva)(n, false);
@@ -879,11 +1014,17 @@ export function mountProtoApp(root, D, opts = {}) {
         el('h3', {}, 'Dove si va adesso?'),
         el('p', { class: 'pa-note' }, `Dopo ${n.nome}: scegliete la strada che vale per questo risultato.`),
         el('div', { class: 'pa-actions' }, nomi.map((x, i) => el('button', { class: 'pa-btn', type: 'button', onclick: () => done(i, `→ ${x}`) }, x))))))),
-      uscita: (n, finale, percorso, perPersona) => {
+      uscita: (n, finale, percorso, perPersona, daChi = {}) => {
         if (!vivo()) return;
         if (app && !risposto) {
           risposto = true;
-          app.msg('ai', perPersona || finale, 'Assistente AI');
+          if (daChi.tipo === 'umano') app.msg('umano', perPersona || finale, `🧑 ${daChi.nome} · una persona`);
+          else {
+            const firma = [daChi.nome ? `Scritto dall'AI (${daChi.nome})` : 'Scritto dall\'AI',
+              daChi.fonti?.length ? `con: ${daChi.fonti.join(', ')}` : null,
+              daChi.corretto ? `corretto e inviato da ${daChi.corretto} (persona)` : daChi.controlli?.length ? `controllato da ${daChi.controlli.join(', ')} (persona)` : 'nessuna persona l\'ha controllato'].filter(Boolean).join(' · ');
+            app.msg('ai', perPersona || finale, '🤖 Assistente AI').append(el('span', { class: 'firma' }, firma));
+          }
           app.fase('dopo');
         }
         add(el('div', { class: 'pa-card uscita' }, el('h3', {}, `■ ${n.nome}`),

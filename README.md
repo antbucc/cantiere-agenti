@@ -440,6 +440,22 @@ AIM-PRO Lab a partire dai Capitoli 5–7 (agenti, prompt, grafo). Si rigenera da
   **regole e limiti** e quando **passa la mano** a una persona (Capitolo 5). Le scrivanie delle persone ricordano che lì
   c'è un punto di controllo umano.
 
+**Chi fa cosa: l'AI e le persone.** Prima del caso, la scheda **👥 Chi fa cosa** mette uno accanto all'altro il lavoro
+dell'AI (ogni agente con il suo ruolo, i documenti che legge e cosa non fa mai) e quello delle persone (chi approva, chi
+decide, chi è informato). Ogni passo porta l'etichetta **lavoro dell'AI** o **persona**, e nel telefono la risposta è
+firmata: «Scritto dall'AI (Informatore) · con: Scheda LOG-02 · controllato da Segreteria (persona)», oppure, quando decide
+una persona, il messaggio è suo («Orientatrice · una persona»), in un altro colore.
+
+**L'archivio del sistema (simulato).** Nel Capitolo 5, sotto gli agenti, c'è **🗄️ L'archivio del sistema** (facoltativo):
+i documenti che il sistema avrebbe davvero (schede, calendari, regolamenti), in una versione breve, e per ogni agente le
+spunte **Documenti che può leggere**. Nel prototipo, dietro le quinte, l'archivio si vede: quando un agente lavora cerca
+tra i documenti che può leggere quelli pertinenti al caso (conta le parole distintive in comune, il nome vale triplo, al
+più 3), li riceve in fondo al messaggio con l'istruzione di usare solo quelli, e il documento si illumina («letto da
+Informatore»). Sotto la risposta: **📄 Ha consultato: …**, oppure l'avviso che nessun documento parla del caso (e allora
+l'agente riceve l'istruzione di non inventare e di passare la mano). Un documento che nessun agente può leggere (🔒, per
+esempio il regolamento delle borse) resta alle persone. Il programma Python fa lo stesso, e il registro annota cosa è stato
+consultato.
+
 Alla fine del caso, il **bilancio**: chiamate, token, costo del caso e ogni 1.000 casi (da confrontare con il Capitolo 9);
 a quali agenti sono arrivati dati personali, quante volte è intervenuta una persona, quanti ritorni indietro.
 
@@ -565,7 +581,7 @@ finché il campo è vuoto il capitolo non arriva al 100%. Il gruppo d'origine ve
 
 | Esempio | Stato | Cosa mostra |
 | --- | --- | --- |
-| **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: tutte le tappe al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
+| **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: tutte le tappe al 100% | Sportello informazioni e orientamento di un centro di formazione. **Archivio simulato** di 8 documenti (elenco dei corsi, cinque schede, calendario, regolamento delle borse riservato alla segreteria): nel prototipo si vede quale scheda legge ogni agente, e che per il corso di saldatura l'AI non inventa la data. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
 | **Esempio · Segnalazioni**, «Il quartiere che segnala» (Amministrazione e servizi) | **Completo dalla A alla Z**: tutte le tappe e il pitch al 100% | **Il più chiaro da mostrare**: le segnalazioni dei cittadini al Comune (buche, lampioni, rifiuti, verde), un caso che tutti conoscono. **Cinque agenti** con un solo ruolo ciascuno: Smistatore (router), Completatore **socratico** (chiede il luogo invece di indovinarlo), Cercaduplicati, Redattore (produttore) e Revisore (critico, **copiato e adattato** dal Critico dell'Orientamento). **Workflow «Segnalazioni dei cittadini»**: router all'ingresso (pericolo / manca il luogo / completa), produttore e critico con **freccia di ritorno**, due persone nel ciclo (il reperibile *decide* sui pericoli, l'operatore URP *approva* ogni risposta). **Workflow «Report del lunedì»**: pipeline con un agente preso **dal catalogo** dell'Onboarding. Ogni prompt ha le sue versioni, legate al test che le ha fatte nascere; 12 test (8 passati, 3 parziali, 1 fallito: il ramo sopra la fermata classificato «non urgente»); registro vero del prototipo eseguito in simulazione; pitch di 5 minuti costruito attorno a quel fallimento |
 | **Esempio · Onboarding**, «Il primo mese senza panico» (Amministrazione e servizi) | **A metà**: etica e competenze parziali | Come appaiono avvisi, lacune e la Verifica finale di un lavoro in corso |
 

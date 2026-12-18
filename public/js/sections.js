@@ -28,6 +28,7 @@ export function structureSignature(doc) {
     pick(doc?.personas, ['aiDraft']),
     pick(doc?.stories, ['aiDraft']),
     items(doc?.agents).map((a) => [a.id, a.ord, a.socratico, a.versioni?.length || 0]),
+    pick(doc?.documenti), // le spunte «può leggere» negli agenti dipendono dall'elenco dei documenti
     pick(doc?.workflows), // i nodi e le frecce li ridisegna il compositore da solo
     pick(doc?.tests),
   ]);
@@ -282,6 +283,7 @@ async function importAgent() {
 
 function agents() {
   const list = items(store.get('agents'));
+  const docs = items(store.get('documenti'));
   return frame('agents', [
     'Dividete il lavoro in <b>2–5 agenti</b>, ognuno con un solo ruolo chiaro. Meno è meglio.',
     'Per ognuno: precondizioni (cosa serve prima) ed effetti (cosa produce). Serviranno nel workflow.',
@@ -306,6 +308,8 @@ function agents() {
         return by.length ? h('div', { class: 'reused-by' }, `★ Riusato da ${by.length} Task Force: ${by.join(', ')}`) : null;
       }),
       h('div', { class: 'grid2' }, fieldsOf(base, FIELDS.agent)),
+      docs.length ? h('div', { class: 'field' }, h('label', {}, '📄 Documenti dell\'archivio che può leggere', h('small', {}, ' · nel prototipo li consulta per rispondere')),
+        h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, docs.map((d) => checkbox([...base, 'documenti', d.id], d.nome || 'Documento senza nome', { cls: 'chip-toggle' })))) : null,
       a.socratico ? field([...base, 'domande'], { label: 'Domande che pone', ph: 'Le 2–3 domande con cui fa ragionare la persona, invece di darle la risposta' }) : null,
       h('div', { class: 'grid2' },
         select([...base, 'modello'], MODELLI, { label: 'Taglia del modello' }),
@@ -315,7 +319,24 @@ function agents() {
   h('div', { class: 'row' },
     h('button', { class: 'btn add', onclick: () => addItem(['agents'], 'a', { socratico: false, modello: 'piccolo', temperatura: 0.2, versioni: [] }) }, '+ Aggiungi agente'),
     h('button', { class: 'btn', onclick: importAgent }, "♻ Riusa un agente di un'altra Task Force"),
-    h('a', { class: 'btn ghost', href: '#/registro' }, 'Sfoglia il Registro')));
+    h('a', { class: 'btn ghost', href: '#/registro' }, 'Sfoglia il Registro')),
+  archivio(docs));
+}
+
+/** L'archivio del sistema: i documenti «nel back» con cui gli agenti rispondono (facoltativo). */
+function archivio(docs) {
+  return h('div', { class: 'card' },
+    h('h3', { class: 'sub' }, '🗄️ L\'archivio del sistema', h('small', {}, ' · facoltativo, ma rende chiaro da dove vengono le risposte')),
+    h('p', { class: 'small muted' }, 'I documenti che il vostro sistema avrebbe davvero: schede, regolamenti, calendari, la carta dei servizi. ',
+      'Scrivetene una versione breve (bastano poche righe ciascuno) e spuntate sopra quali può leggere ogni agente. ',
+      'Nel prototipo gli agenti li consultano e rispondono solo con quello che c\'è scritto: si vede quali hanno letto e cosa fanno quando non trovano niente.'),
+    docs.map((d) => h('div', { class: 'card doc', dataset: { item: d.id } },
+      h('div', { class: 'card-head' },
+        h('span', { class: 'avatar', 'aria-hidden': 'true' }, '📄'),
+        h('div', { class: 'grow' }, field(['documenti', d.id, 'nome'], { label: 'Nome del documento', ph: 'Es. Scheda del corso LOG-02', multiline: false })),
+        itemTools(['documenti'], d.id, 'questo documento')),
+      field(['documenti', d.id, 'testo'], { label: 'Cosa c\'è scritto', ph: 'Le informazioni che un agente può usare: date, orari, requisiti, costi, regole…', rows: 4 }))),
+    h('div', { class: 'row' }, h('button', { class: 'btn add', onclick: () => addItem(['documenti'], 'd', {}) }, '+ Aggiungi documento')));
 }
 
 const fmtAt = (iso) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });

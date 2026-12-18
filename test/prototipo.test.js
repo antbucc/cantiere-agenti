@@ -114,7 +114,7 @@ test('nome del file del prototipo', () => {
 // L'app (proto-app.js): stesso motore, guidato da un'interfaccia
 // ---------------------------------------------------------------------------
 
-import { runWorkflow } from '../public/js/proto-app.js';
+import { runWorkflow, cercaDocumenti } from '../public/js/proto-app.js';
 import { protoData, protoHtml } from '../public/js/prototipo.js';
 import { richiestaPrototipo } from '../server/prototipo.js';
 
@@ -225,4 +225,79 @@ test('i dati del prototipo portano taglia, regole e «passa la mano» di ogni ag
   const ag = Object.values(D.agenti);
   assert.ok(ag.every((a) => ['piccolo', 'medio', 'grande'].includes(a.taglia)));
   assert.ok(ag.some((a) => a.regole) && ag.some((a) => a.passaMano));
+});
+
+// ---------------------------------------------------------------------------
+// L'archivio del sistema (simulato): i documenti che gli agenti consultano
+// ---------------------------------------------------------------------------
+
+test('archivio: i documenti del Capitolo 5 arrivano al prototipo, con chi li può leggere', () => {
+  const D = protoData(ori, { groups });
+  assert.equal(D.documenti.length, 8);
+  assert.match(D.documenti[0].nome, /Elenco dei corsi attivi/);
+  const per = (nome) => Object.values(D.agenti).find((a) => a.nome === nome).documenti.map((k) => D.documenti.find((d) => d.key === k).nome);
+  assert.deepEqual(per('Accoglienza'), ['Elenco dei corsi attivi 2026/27']);
+  assert.equal(per('Informatore').length, 6);
+  assert.ok(!Object.values(D.agenti).some((a) => a.documenti.some((k) => /borse/.test(k))), 'il regolamento delle borse non lo legge nessun agente');
+  assert.ok(D.documenti.some((d) => /Regolamento delle borse/.test(d.nome)), 'ma è nell\'archivio, per le persone');
+});
+
+test('archivio: ogni agente trova le schede pertinenti al caso, e nessuna se non ce ne sono', () => {
+  const D = protoData(ori, { groups });
+  const info = Object.values(D.agenti).find((a) => a.nome === 'Informatore');
+  const nomi = (t) => cercaDocumenti(D, info, t).map((d) => d.nome.split(' ').slice(0, 2).join(' '));
+  assert.deepEqual(nomi('Quando inizia il corso di magazziniere e che orari ha? Dal lunedì al venerdì, 2027'), ['Scheda LOG-02']);
+  assert.deepEqual(nomi('Il corso OSS si fa anche il sabato?'), ['Scheda SAN-03']);
+  assert.deepEqual(nomi('Il corso di saldatura parte a marzo?'), ['Scheda MEC-05']);
+  assert.deepEqual(nomi('Quando chiudono le iscrizioni per la grafica?'), ['Scheda DIG-04', 'Calendario delle']);
+  assert.deepEqual(nomi('Vorrei fare il pilota di aerei'), []);
+  const acc = Object.values(D.agenti).find((a) => a.nome === 'Accoglienza');
+  assert.equal(cercaDocumenti(D, acc, 'qualsiasi cosa').length, 1, 'chi può leggere un solo documento lo legge sempre');
+});
+
+test('archivio: il modello riceve le schede consultate; la persona sa chi ha scritto e chi ha controllato', async () => {
+  const D = protoData(ori, { groups });
+  const ricevuti = {};
+  const letti = [];
+  let uscita = null;
+  const modello = async (a) => {
+    if (a.tipo === 'scelta') return '1'; // informazione, poi approvata
+    ricevuti[D.agenti[a.agente].nome] = a.messaggio;
+    return D.agenti[a.agente].nome === 'Critico' ? '{"esito":"approvata"}' : 'Inizia il 1 febbraio 2027.';
+  };
+  const io = scripted(['Il corso di magazziniere quando inizia?'], {
+    modello, nomeModello: () => 'finto-1',
+    documenti: (n, docs) => letti.push(`${n.nome}: ${docs.map((d) => d.nome.split(' ')[1]).join(', ')}`),
+    uscita: (n, finale, percorso, perPersona, daChi) => { uscita = { perPersona, daChi }; },
+  });
+  const r = await runWorkflow(D, io);
+  assert.match(ricevuti.Informatore, /Documenti dall'archivio del sistema[^\n]*\n\n\[Scheda LOG-02[^\]]*\]\nInizio: 1 febbraio 2027/);
+  assert.ok(letti.includes('Informatore: LOG-02'));
+  assert.match(r.registro, /\*\*Consulta l'archivio:\*\* Scheda LOG-02/);
+  assert.equal(uscita.daChi.tipo, 'ai');
+  assert.equal(uscita.daChi.nome, 'Informatore');
+  assert.deepEqual(uscita.daChi.fonti, ['Scheda LOG-02 Magazziniere e addetto alla logistica']);
+});
+
+test('archivio: se nessun documento parla del caso, l\'agente riceve l\'istruzione di non inventare', async () => {
+  const D = protoData(ori, { groups });
+  const io = scripted(['Vorrei fare il pilota', '{"categoria":"informazione"}', 0, 'Non lo so', '{"esito":"da_approvare"}', 1, { approvato: true, testo: 'Non abbiamo corsi da pilota: ti scrive la segreteria.' }]);
+  const ricevuti = [];
+  const agente = io.agente;
+  io.agente = async (n, ag, messaggio) => { ricevuti.push(messaggio); return agente(n); };
+  let daChi = null;
+  io.uscita = (n, f, p, pp, d) => { daChi = d; };
+  await runWorkflow(D, io);
+  assert.match(ricevuti[1], /non c'è nessun documento su questo caso: non inventare/);
+  assert.equal(daChi.corretto, 'Segreteria', 'la segreteria ha corretto la bozza dell\'AI');
+});
+
+test('archivio: anche il programma Python consulta i documenti', { skip: !python }, () => {
+  const { codice } = protoPython(ori, { groups });
+  assert.match(codice, /^DOCUMENTI = \{$/m);
+  assert.match(codice, /"documenti": \["elenco_dei_corsi/);
+  const r = run(codice, 'informazione\n1\nInizia il 1 febbraio.\napprovata\n1\n', ['--input', 'Il corso di magazziniere quando inizia?']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Consulta l'archivio: Scheda LOG-02/);
+  assert.match(r.registro, /\*\*Consulta l'archivio:\*\* Scheda LOG-02/);
 });

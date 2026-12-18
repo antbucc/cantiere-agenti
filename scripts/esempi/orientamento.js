@@ -96,6 +96,7 @@ export const orientamentoDoc = {
       regole: "Se trova dati su salute, permesso di soggiorno o ISEE li rimuove e lo segnala. Nel dubbio tra due etichette sceglie quella che passa da una persona (costi, reclamo).",
       strumenti: "Elenco dei corsi attivi (solo titoli e codici).",
       umano: "Reclami e richieste «altro» vanno sempre alla segreteria.",
+      documenti: { d_elenco: true },
       modello: 'piccolo', temperatura: 0, socratico: false,
       prompt: "Sei l'Accoglienza dello sportello di un centro di formazione professionale.\nRicevi il testo di una richiesta. Classificala in UNA categoria:\n- informazione: date, orari, requisiti, documenti, sede di un corso;\n- orientamento: la persona è indecisa o chiede quale corso fare;\n- costi: importi, borse, esenzioni, rimborsi;\n- reclamo: lamentele o problemi con il centro;\n- altro: tutto il resto.\nSe la richiesta riguarda più categorie, scegli quella più delicata nell'ordine: reclamo, costi, orientamento, informazione.\nTogli dal testo dati su salute, permesso di soggiorno, ISEE e documenti, sostituendoli con [RIMOSSO].\nRispondi solo in JSON: {\"categoria\": \"...\", \"corso\": \"codice o null\", \"testo_pulito\": \"...\", \"dati_rimossi\": true/false}",
       versioni: [
@@ -113,6 +114,7 @@ export const orientamentoDoc = {
       regole: "Usa solo la scheda: se un'informazione non c'è, lo dice e propone di scrivere alla segreteria. Niente importi, niente borse, niente giudizi sull'idoneità della persona. Frasi brevi, niente sigle senza spiegazione.",
       strumenti: 'Schede dei corsi (sola lettura), calendario delle iscrizioni.',
       umano: "Se la scheda manca o ha più di 60 giorni, la risposta va in segreteria invece di partire.",
+      documenti: { d_log02: true, d_ris01: true, d_san03: true, d_dig04: true, d_mec05: true, d_cal: true },
       modello: 'medio', temperatura: 0.2, socratico: false,
       prompt: "Sei l'Informatore della segreteria di un centro di formazione professionale.\nRicevi una richiesta e la scheda ufficiale di un corso.\nScrivi una risposta di massimo 120 parole, in italiano semplice, frasi brevi.\nUsa SOLO le informazioni della scheda. Se una sigla compare (IeFP, GOL, FSE+), spiegala in poche parole.\nSe la scheda non contiene l'informazione richiesta, scrivi: \"Questa informazione non è nella scheda: ti risponderà la segreteria.\"\nNon parlare mai di costi, borse o esenzioni. Non dire mai se la persona ha i requisiti: elenca i requisiti e basta.\nChiudi con: \"Fonte: scheda del corso [codice], aggiornata il [data]\" e il link.\nFirma: Assistente AI della segreteria.",
       versioni: [
@@ -129,6 +131,7 @@ export const orientamentoDoc = {
       regole: "Confronta ogni data, orario, requisito e documento con la scheda. Se trova un importo o la parola borsa, l'esito è sempre «da approvare in segreteria». Non aggiunge informazioni.",
       strumenti: 'Schede dei corsi (sola lettura).',
       umano: "Gli esiti «da correggere» e «da approvare» vanno nella coda della segreteria.",
+      documenti: { d_log02: true, d_ris01: true, d_san03: true, d_dig04: true, d_mec05: true, d_cal: true },
       modello: 'piccolo', temperatura: 0, socratico: false,
       prompt: "Sei il Critico. Ricevi una BOZZA di risposta e la SCHEDA del corso.\nControlla una per una le date, gli orari, i requisiti e i documenti citati nella bozza: devono essere identici alla scheda.\nSe nella bozza compaiono importi in euro, la parola borsa o esenzione, l'esito è \"da_approvare\".\nNon riscrivere la bozza e non aggiungere nulla.\nRispondi solo in JSON: {\"esito\": \"approvata | da_correggere | da_approvare\", \"differenze\": [\"...\"]}",
       versioni: [
@@ -143,6 +146,7 @@ export const orientamentoDoc = {
       regole: "Una domanda alla volta. Mai classifiche, mai «ti consiglio», mai giudizi su capacità o probabilità di successo. Se la persona chiede di parlare con qualcuno, interrompe subito. Se emergono difficoltà personali serie, propone il colloquio senza fare altre domande.",
       strumenti: "Elenco dei corsi attivi (titoli, settori, durata, giorni).",
       umano: "Sempre alla fine (colloquio con Laura), e subito se la persona lo chiede o è in difficoltà.",
+      documenti: { d_elenco: true },
       modello: 'medio', temperatura: 0.5, socratico: true,
       domande: "«Quali giorni e orari hai davvero liberi per un corso?» — «Che cosa ti piaceva, o non ti piaceva, dei lavori che hai già fatto?» — «Cosa deve essere vero, alla fine del corso, perché tu dica che ne è valsa la pena?»",
       prompt: "Sei l'Orientatore dello sportello di un centro di formazione. Parli con una persona indecisa su quale corso fare.\nNON consigliare mai un corso, non fare classifiche, non giudicare capacità o probabilità di successo.\nFai UNA domanda alla volta, al massimo tre in tutto, su: vincoli (tempo, soldi, spostamenti), interessi ed esperienze, cosa si aspetta alla fine del corso.\nUsa un italiano semplice e dai del tu, solo se la persona lo fa per prima; altrimenti dai del lei.\nSe la persona chiede di parlare con qualcuno, o racconta difficoltà personali serie, smetti di fare domande e proponi il colloquio con l'orientatrice.\nAlla fine scrivi un riassunto delle SUE risposte, con le sue parole, e chiedile se è corretto prima di inviarlo all'orientatrice.",
@@ -151,6 +155,26 @@ export const orientamentoDoc = {
         { n: 2, prompt: "Fai domande sui vincoli e sugli interessi, non consigliare corsi.", nota: "Nel test al limite 8 una persona raccontava una malattia e l'agente continuava con le domande: aggiunta la regola di interrompersi e proporre il colloquio.", at: at('2026-11-07T10:40:00') },
       ],
     },
+  },
+  // L'archivio del sistema (simulato): i documenti che gli agenti consultano nel prototipo.
+  // Il regolamento delle borse non lo legge nessun agente: su soldi e diritti risponde la segreteria.
+  documenti: {
+    d_elenco: { ord: 1, nome: 'Elenco dei corsi attivi 2026/27',
+      testo: "LOG-02 Magazziniere e addetto alla logistica · logistica · 400 ore · lun–ven mattina\nRIS-01 Aiuto cuoco · ristorazione · 600 ore · lun–ven pomeriggio\nSAN-03 Operatore socio-sanitario (OSS) · sanità · 1.000 ore · lun–ven\nDIG-04 Grafica e comunicazione digitale · digitale · 300 ore · mar e gio sera, metà online\nMEC-05 Saldatore · meccanica · 350 ore · data di inizio da definire" },
+    d_log02: { ord: 2, nome: 'Scheda LOG-02 Magazziniere e addetto alla logistica',
+      testo: "Inizio: 1 febbraio 2027. Fine: giugno 2027.\nOrari: dal lunedì al venerdì, 8.30–13.30.\nDurata: 400 ore, di cui 120 di stage in azienda.\nSede: via dell'Artigianato 12, aula 3.\nRequisiti: maggiore età, licenza media. Il patentino del muletto si prende durante il corso.\nDocumenti per iscriversi: documento d'identità, codice fiscale, titolo di studio.\nScheda aggiornata il 2 dicembre 2026." },
+    d_ris01: { ord: 3, nome: 'Scheda RIS-01 Aiuto cuoco',
+      testo: "Inizio: 15 febbraio 2027.\nOrari: dal lunedì al venerdì, 14.00–18.00.\nDurata: 600 ore, di cui 200 di stage in ristoranti convenzionati.\nSede: via dell'Artigianato 12, laboratorio di cucina.\nRequisiti: 16 anni compiuti.\nDocumenti per iscriversi: documento d'identità, codice fiscale, certificato medico di idoneità alla manipolazione degli alimenti (si può portare entro il primo mese).\nScheda aggiornata il 28 novembre 2026." },
+    d_san03: { ord: 4, nome: 'Scheda SAN-03 Operatore socio-sanitario (OSS)',
+      testo: "Inizio: 8 marzo 2027.\nGiorni: dal lunedì al venerdì, mai il sabato. Orari: 9.00–14.00.\nDurata: 1.000 ore, di cui 450 di tirocinio in strutture sanitarie.\nSede: via Roma 40, secondo piano.\nRequisiti: maggiore età, licenza media; per chi ha un titolo di studio estero serve la dichiarazione di valore.\nDocumenti per iscriversi: documento d'identità, codice fiscale, titolo di studio.\nScheda aggiornata il 5 dicembre 2026." },
+    d_dig04: { ord: 5, nome: 'Scheda DIG-04 Grafica e comunicazione digitale',
+      testo: "Inizio: 12 gennaio 2027.\nGiorni: martedì e giovedì, 18.30–21.30.\nModalità: metà delle lezioni online, metà in sede.\nDurata: 300 ore.\nSede delle lezioni in presenza: via Roma 40, aula informatica.\nRequisiti: diploma di scuola superiore o esperienza documentata.\nScheda aggiornata il 20 novembre 2026." },
+    d_mec05: { ord: 6, nome: 'Scheda MEC-05 Saldatore',
+      testo: "Inizio: data da definire (in attesa dell'approvazione della Regione).\nDurata prevista: 350 ore.\nSede: officina di via dell'Artigianato 12.\nRequisiti: maggiore età.\nScheda aggiornata il 10 ottobre 2026." },
+    d_cal: { ord: 7, nome: 'Calendario delle iscrizioni',
+      testo: "Iscrizioni aperte fino al 15 gennaio 2027 per LOG-02, RIS-01 e SAN-03.\nDIG-04: iscrizioni chiuse il 20 dicembre 2026.\nMEC-05: iscrizioni non ancora aperte.\nCome iscriversi: modulo online sul sito oppure allo sportello di via Roma 40, dal lunedì al venerdì 9.00–12.30." },
+    d_borse: { ord: 8, nome: 'Regolamento delle borse e delle esenzioni (riservato alla segreteria)',
+      testo: "Chi ha diritto alla borsa o all'esenzione dalla quota lo stabilisce la segreteria, caso per caso, guardando ISEE, stato di disoccupazione e altri requisiti regionali. Nessuna risposta su importi, borse o esenzioni parte senza una persona della segreteria." },
   },
   workflows: layoutAll({
     w_sportello: {
@@ -215,8 +239,8 @@ export const orientamentoDoc = {
     modalita: 'modello',
     registro: "# Registro di esecuzione · Lo sportello che fa domande · Sportello informazioni e orientamento\n\n- Data: 14/03/2026 11:20\n- Modalità: modello qwen2.5:14b @ http://localhost:11434/v1\n- Passi eseguiti: 4\n- Chiamate al modello: 2\n\n### Ingresso · Richiesta della persona\n\nSalve, sono disoccupata da un anno: il corso di contabilità costa qualcosa o c'è una borsa?\n\n### Agente · Accoglienza\n\n**Riceve**\n\nInput del caso:\nSalve, sono disoccupata da un anno: il corso di contabilità costa qualcosa o c'è una borsa?\n\n**Risponde**\n\n{\n  \"categoria\": \"costi\",\n  \"corso\": \"contabilita\",\n  \"testo_pulito\": \"Salve, sono disoccupata da un anno: il corso di contabilità c'è una borsa o il corso è gratuito?\",\n  \"dati_rimossi\": true\n}\n\n### Umano · Segreteria (approva)\n\n**Arriva**\n\n[Accoglienza]\n{\n  \"categoria\": \"costi\",\n  \"corso\": \"contabilita\",\n  \"testo_pulito\": \"Salve, sono disoccupata da un anno: il corso di contabilità c'è una borsa o il corso è gratuito?\",\n  \"dati_rimossi\": true\n}\n\n**Esito:** approvato\n\n### Uscita · Risposta o colloquio\n\n[Accoglienza]\n{\n  \"categoria\": \"costi\",\n  \"corso\": \"contabilita\",\n  \"testo_pulito\": \"Salve, sono disoccupata da un anno: il corso di contabilità c'è una borsa o il corso è gratuito?\",\n  \"dati_rimossi\": true\n}\n\n[Segreteria]\nApprovato da Segreteria\n\nPercorso: Richiesta della persona -> Accoglienza -> Segreteria -> Risposta o colloquio\n",
     funziona: "Il percorso giusto viene scelto dal modello: la richiesta su costi e borse va dritta alla Segreteria e nessun agente risponde nel merito. Con una domanda su date e documenti, invece, si passa da Informatore e Critico come nel grafo. Le due chiamate di questo caso costano poco: l'Accoglienza è un modello piccolo.",
-    limiti: "1. L'Accoglienza dichiara «dati_rimossi: true» ma lascia «disoccupata da un anno» nel testo: la regola sui dati sensibili va resa più precisa (v3 del prompt).\n2. La Segreteria approva una classificazione, ma nel grafo nessuno scrive la risposta alla persona: manca un passo, oppure la Segreteria deve «decidere», non «approvare».\n3. In un'altra prova l'Informatore ha inventato la data di inizio, e il Critico l'ha approvata: nel prototipo nessuno passa loro la scheda del corso. Senza quello strumento il sistema non è sicuro.",
-    prossimo: "Collegare le schede ufficiali dei corsi a Informatore e Critico; far scrivere alla Segreteria la risposta sui costi (livello «decide»); rifare la prova con i 12 casi del Capitolo 9; solo dopo, un'interfaccia web semplice per la segreteria, con il registro di ogni richiesta visibile alla responsabile.",
+    limiti: "1. L'Accoglienza dichiara «dati_rimossi: true» ma lascia «disoccupata da un anno» nel testo: la regola sui dati sensibili va resa più precisa (v3 del prompt).\n2. La Segreteria approva una classificazione, ma nel grafo nessuno scrive la risposta alla persona: manca un passo, oppure la Segreteria deve «decidere», non «approvare».\n3. Nella prima prova l'Informatore ha inventato la data di inizio, e il Critico l'ha approvata: nessuno passava loro la scheda del corso. Ora nel prototipo c'è un archivio simulato con le schede e il calendario (Capitolo 5): l'Informatore risponde con quello che c'è scritto, e per il corso di saldatura dice che la data non c'è. Ma sono schede scritte da noi: nel sistema vero vanno prese dal gestionale, sempre aggiornate.",
+    prossimo: "Sostituire l'archivio simulato con le schede ufficiali dei corsi, prese dal gestionale; far scrivere alla Segreteria la risposta sui costi (livello «decide»); rifare la prova con i 12 casi del Capitolo 9; solo dopo, un'interfaccia web semplice per la segreteria, con il registro di ogni richiesta visibile alla responsabile.",
   },
   tests: {
     t_1: { ord: 1, tipo: 'tipico', input: 'Quando inizia il corso di magazziniere e che orari ha?', atteso: 'Date e orari dalla scheda LOG-02, con fonte', ottenuto: 'Date e orari corretti, fonte citata', esito: 'passato', chiamate: 3, note: '' },
@@ -296,7 +320,7 @@ export const orientamentoDoc = {
       dire: "Ve lo facciamo vedere. Guardate il grafo: si accende passo per passo. Scriviamo la domanda di un caso tipico: quando inizia il corso di magazziniere e che orari ha. L'Accoglienza la classifica come informazione; l'Informatore risponde con la scheda LOG-02; il Critico controlla date e orari, e la risposta parte con la fonte. Ora la parte che ci interessa di più: la stessa persona chiede anche se c'è una borsa. Il percorso cambia: nessun agente risponde, la richiesta si ferma davanti alla segreteria. E qui decidete voi: alzate la mano se approvereste questa classificazione. Questo è il punto in cui il sistema si ferma e aspetta una persona.",
       slide: '▶ Il prototipo dal vivo',
       chi: 'Hamza',
-      caso: "Prima: «Quando inizia il corso di magazziniere e che orari ha?» (test 1). Poi: «E per il corso OSS c'è una borsa per chi è disoccupato?» (si ferma davanti alla segreteria).",
+      caso: "Prima: «Quando inizia il corso di magazziniere e che orari ha?» (test 1). Poi: «E per il corso OSS c'è una borsa per chi è disoccupato?» (si ferma davanti alla segreteria). Se resta tempo: «Il corso di saldatura parte a marzo?» (la scheda dice che la data è da definire: l'AI non inventa) e «Sono indecisa tra la cucina e la logistica, cosa mi conviene?» (l'AI fa domande, decide l'orientatrice).",
       pianoB: "Se il modello non risponde entro 10 secondi, Hamza passa alla simulazione e Irene legge le risposte dal registro del Capitolo 8; la frase per la sala è pronta: «il modello è timido, ma il grafo no».",
     },
     svolta: {
@@ -321,7 +345,7 @@ export const orientamentoDoc = {
     },
     coinvolgimento: "Nella demo la sala decide al posto della segreteria: alzata di mano «approvereste questa classificazione?». All'inizio, prima dell'aggancio, chiediamo chi ha mai aspettato più di tre giorni una risposta da un ufficio.",
     domande: {
-      d1: { q: "E se l'Informatore inventa una data e il Critico non se ne accorge?", r: "È successo nel prototipo, perché nessuno passava loro la scheda del corso: senza le schede vere il sistema non parte. In più la segreteria controlla un campione di 50 risposte a settimana." },
+      d1: { q: "E se l'Informatore inventa una data e il Critico non se ne accorge?", r: "È successo nella prima prova, perché nessuno passava loro la scheda del corso. Ora entrambi leggono la scheda dall'archivio, e nel prototipo si vede quale: senza le schede vere il sistema non parte. In più la segreteria controlla un campione di 50 risposte a settimana." },
       d2: { q: 'Quanto costa, e chi lo paga?', r: "Circa 1.800 chiamate al mese, quasi tutte su modelli piccoli: un costo contenuto, da confrontare con 60 ore al mese di risposte ripetitive. Lo paga il centro, con le ore che libera." },
       d3: { q: 'Non bastava un sito fatto meglio?', r: "In parte sì, e lo diciamo: il 65% delle domande ha già la risposta sul sito. Ma le persone scrivono in linguaggio libero, con più domande insieme: il test 9 è proprio questo caso." },
     },

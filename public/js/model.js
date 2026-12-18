@@ -172,7 +172,7 @@ export function nextOrd(map) {
 export function emptyDoc({ settore = '', membri = '' } = {}) {
   return {
     titolo: '', sintesi: '', settore, membri,
-    scenario: {}, personas: {}, stories: {}, mockup: {}, agents: {},
+    scenario: {}, personas: {}, stories: {}, mockup: {}, agents: {}, documenti: {},
     workflow: { steps: {} }, prototipo: {}, tests: {}, testsNote: {}, analisi: {},
     etica: { bilancio: {} }, competenze: {}, pitch: {},
   };
