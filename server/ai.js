@@ -1,12 +1,15 @@
-// "Bozza con AI" (opzionale): chiama un endpoint compatibile con l'API OpenAI
-// (es. Ollama locale su http://localhost:11434/v1) e chiede un JSON con i campi
-// di una persona o di una user story, a partire dallo scenario del gruppo.
+// "Bozza con AI" (opzionale): chiede al modello del corso un JSON con i campi di una
+// persona o di una user story, a partire dallo scenario del gruppo.
+// Usa lo stesso modello e la stessa strada di Maia e del prototipo (chiamaModello):
+// Claude con l'SDK ufficiale se c'è una chiave Anthropic, altrimenti un endpoint
+// compatibile OpenAI (es. Ollama su http://localhost:11434/v1).
 
 import { PERSONA_TIPI, items } from '../public/js/model.js';
-import { corpoChat, erroreServizio } from './modello.js';
+import { socraticoEnabled } from './socratico.js';
+import { chiamaModello } from './prototipo.js';
 
 export function aiEnabled(env = process.env) {
-  return Boolean(env.AI_BASE_URL && env.AI_MODEL) && env.BOZZE_AI !== 'off';
+  return socraticoEnabled(env) && env.BOZZE_AI !== 'off';
 }
 
 function scenarioContext(doc) {
@@ -59,36 +62,25 @@ export function extractJson(text) {
   return JSON.parse(text.slice(start, end + 1));
 }
 
+/** Un valore del JSON come testo: a volte il modello risponde con un oggetto o un elenco invece di una frase. */
+function testoDi(v) {
+  if (Array.isArray(v)) return v.map(testoDi).filter(Boolean).join('; ');
+  if (v && typeof v === 'object') return Object.entries(v).map(([k, x]) => `${k}: ${testoDi(x)}`).filter((x) => !x.endsWith(': ')).join('; ');
+  return String(v).trim();
+}
+
 export async function draft({ doc, kind, persona }, env = process.env) {
   const schema = SCHEMAS[kind];
   if (!schema) throw new Error('Tipo di bozza non valido');
   const fieldList = Object.entries(schema.fields).map(([k, d]) => `"${k}": ${d}`).join('\n');
   const extra = kind === 'story' && persona ? `\nLa storia riguarda la persona: ${persona.nome || ''} (${PERSONA_TIPI[persona.tipo] || ''}).` : '';
-  const messages = [
-    {
-      role: 'system',
-      content: "Sei un assistente per un corso di progettazione di agenti AI. Rispondi SOLO con un oggetto JSON valido, in italiano, senza testo aggiuntivo. Le tue bozze saranno criticate e riscritte dagli studenti: sii concreto e plausibile, evita stereotipi.",
-    },
-    {
-      role: 'user',
-      content: `Scenario del gruppo:\n${scenarioContext(doc)}${extra}\n\nScrivi ${schema.descr}. Campi del JSON:\n${fieldList}`,
-    },
-  ];
-  const url = env.AI_BASE_URL.replace(/\/+$/, '') + '/chat/completions';
-  const headers = { 'Content-Type': 'application/json' };
-  if (env.AI_API_KEY) headers.Authorization = `Bearer ${env.AI_API_KEY}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(corpoChat(env, { model: env.AI_MODEL, messages, temperature: 0.7, response_format: { type: 'json_object' } })),
-    signal: AbortSignal.timeout(Number(env.AI_TIMEOUT_MS) || 180_000),
-  });
-  if (!res.ok) throw new Error(erroreServizio(res.status, env));
-  const body = await res.json();
-  const parsed = extractJson(body.choices?.[0]?.message?.content || '');
+  const sistema = "Sei un assistente per un corso di progettazione di agenti AI. Rispondi SOLO con un oggetto JSON valido, in italiano, senza testo aggiuntivo. Le tue bozze saranno criticate e riscritte dagli studenti: sii concreto e plausibile, evita stereotipi.";
+  const messaggio = `Scenario del gruppo:\n${scenarioContext(doc)}${extra}\n\nScrivi ${schema.descr}. Campi del JSON:\n${fieldList}`;
+  const testo = await chiamaModello({ sistema, messaggio, temperatura: 0.7 }, env, AbortSignal.timeout(Number(env.AI_TIMEOUT_MS) || 180_000));
+  const parsed = extractJson(testo);
   // Tiene solo i campi attesi, come stringhe.
   const out = {};
-  for (const k of Object.keys(schema.fields)) if (parsed[k] != null) out[k] = String(parsed[k]);
+  for (const k of Object.keys(schema.fields)) if (parsed[k] != null && testoDi(parsed[k])) out[k] = testoDi(parsed[k]);
   if (out.tipo && !PERSONA_TIPI[out.tipo]) delete out.tipo;
   return out;
 }

@@ -33,10 +33,10 @@ function client(env) {
 }
 
 /** Errori dell'API in italiano, per la guida e per i log. */
-function friendly(e) {
+function friendly(e, env = process.env) {
   if (e instanceof Anthropic.AuthenticationError) return new Error('la chiave API di Anthropic non è valida');
   if (e instanceof Anthropic.PermissionDeniedError) return new Error('la chiave API di Anthropic non ha accesso a questo modello');
-  if (e instanceof Anthropic.NotFoundError) return new Error(`il modello «${claudeModel()}» non esiste o non è disponibile per questa chiave`);
+  if (e instanceof Anthropic.NotFoundError) return new Error(`il modello «${claudeModel(env)}» non esiste o non è disponibile per questa chiave`);
   if (e instanceof Anthropic.RateLimitError) return new Error('troppe richieste insieme al servizio di Anthropic: riprovate tra qualche secondo');
   if (e instanceof Anthropic.APIConnectionError) return new Error('il servizio di Anthropic non è raggiungibile');
   if (e instanceof Anthropic.APIError) return new Error(`il servizio di Anthropic ha risposto ${e.status}`);
@@ -74,7 +74,7 @@ export async function* streamClaude(messages, env = process.env, signal) {
     }
   } catch (e) {
     if (signal?.aborted || e?.name === 'AbortError' || e instanceof Anthropic.APIUserAbortError) return;
-    throw friendly(e);
+    throw friendly(e, env);
   } finally {
     // la guida chiude la risposta alla prima domanda: fermiamo anche la generazione
     try { if (stream && !stream.ended) stream.abort(); } catch { /* già chiuso */ }
