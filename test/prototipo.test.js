@@ -205,3 +205,24 @@ test('«Prova il prototipo»: il prompt lo decide il server, non il browser', ()
   assert.throws(() => richiestaPrototipo(ori, groups, { tipo: 'scelta', messaggio: '  ' }), /vuoto/);
   assert.match(richiestaPrototipo(ori, groups, { tipo: 'scelta', messaggio: '1. a\n2. b' }).sistema, /Rispondi solo con un numero/);
 });
+
+test('l\'app del prototipo stima costi ed etica di ogni passo', async () => {
+  const { stimaToken, stimaCosto, euro, datiPersonali, PREZZI } = await import('../public/js/proto-app.js');
+  assert.equal(stimaToken('a'.repeat(400)), 100);
+  // un milione di token in ingresso con la taglia media costa il prezzo di listino della taglia
+  assert.equal(stimaCosto(1e6, 0, 'medio'), PREZZI.medio.in);
+  assert.ok(stimaCosto(1000, 300, 'piccolo') < stimaCosto(1000, 300, 'grande'));
+  assert.equal(euro(0.0045), '0,45 cent');
+  assert.equal(euro(12.5), '12,50 €');
+  assert.deepEqual(datiPersonali('Scrivo da mario.rossi@example.it, cell 333 1234567, CF RSSMRA80A01H501U'), ['email', 'telefono', 'codice fiscale']);
+  assert.deepEqual(datiPersonali('Quando inizia il corso OSS?'), []);
+});
+
+test('i dati del prototipo portano taglia, regole e «passa la mano» di ogni agente', async () => {
+  const { EXAMPLES } = await import('../scripts/seed.js');
+  const groups = EXAMPLES.map(({ id, name, data }) => ({ id, name, data }));
+  const D = protoData(groups.find((g) => g.id === 'esempio-segnalazioni'), { groups });
+  const ag = Object.values(D.agenti);
+  assert.ok(ag.every((a) => ['piccolo', 'medio', 'grande'].includes(a.taglia)));
+  assert.ok(ag.some((a) => a.regole) && ag.some((a) => a.passaMano));
+});

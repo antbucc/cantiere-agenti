@@ -139,12 +139,52 @@ const STILE = `
 .pa-storia { margin: 6px 0 0; padding-left: 20px; color: var(--pa-muted); font-size: .8rem; }
 .pa-storia[hidden] { display: none; }
 .pa-field-label { margin: 8px 0 0; font-size: .76rem; font-weight: 700; color: var(--pa-muted); }
+/* la guida «cosa fare adesso», l'avviso sulla modalità, costi ed etica di ogni passo */
+.pa-avviso { padding: 8px 16px; font-size: .86rem; background: color-mix(in srgb, var(--pa-giallo) 20%, var(--pa-carta)); border-bottom: 1px solid var(--pa-linea); }
+.pa-avviso.ok { background: color-mix(in srgb, var(--pa-verde) 12%, var(--pa-carta)); }
+.pa-avviso[hidden] { display: none; }
+.pa-guida { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--pa-primario); color: var(--pa-primario-ink); font-weight: 600; font-size: .95rem; }
+.pa-guida .pa-passo { flex: none; padding: 2px 9px; border-radius: 99px; background: #ffffff2e; font-size: .74rem; }
+.pa-guida .testo { flex: 1; }
+.pa-guida button { flex: none; border: 1px solid #ffffff80; background: transparent; color: inherit; border-radius: 99px; padding: 3px 12px; cursor: pointer; font-weight: 600; }
+.pa-evidenzia { box-shadow: 0 0 0 3px var(--pa-giallo) !important; animation: pa-luce 1.2s ease-in-out 3; }
+@keyframes pa-luce { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--pa-giallo) 45%, transparent); } }
+.pa-attivita { margin-top: 8px; display: grid; gap: 4px; font-size: .8rem; color: var(--pa-muted); border-top: 1px dashed var(--pa-linea); padding-top: 8px; }
+.pa-attivita .pii { color: var(--pa-rosso); font-weight: 600; }
+.pa-attivita .ok { color: var(--pa-verde); }
+.pa-bilancio { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.pa-bilancio > div { background: var(--pa-carta-2); border-radius: 10px; padding: 8px 10px; font-size: .85rem; }
+.pa-bilancio h4 { margin: 0 0 4px; font-size: .88rem; }
+.pa-bilancio ul { margin: 0; padding-left: 18px; }
+@media (max-width: 700px) { .pa-bilancio { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .pa-evidenzia { animation: none; } }
 @media (max-width: 1000px) {
   .pa.vista-app .pa-body { display: block; overflow-y: auto; }
   .pa.vista-app .pa-col, .pa.vista-app .pa-scroll { overflow: visible; }
   .pa.vista-app .pa-back { border-left: 0; border-top: 1px solid var(--pa-linea); }
 }
 `;
+
+// ---------------------------------------------------------------------------
+// Costi ed etica di ogni passo: stime semplici, da leggere ad alta voce
+// ---------------------------------------------------------------------------
+
+/** Prezzi di listino tipici, in euro per milione di token, per la taglia scelta nel Capitolo 5: una stima, non una fattura. */
+export const PREZZI = { piccolo: { in: 0.25, out: 1.25 }, medio: { in: 3, out: 15 }, grande: { in: 15, out: 75 } };
+/** Un token è circa quattro caratteri di testo italiano. */
+export const stimaToken = (t) => Math.max(1, Math.round(String(t || '').length / 4));
+export const stimaCosto = (inTok, outTok, taglia) => { const p = PREZZI[taglia] || PREZZI.medio; return (inTok * p.in + outTok * p.out) / 1e6; };
+export const euro = (x) => (x < 0.01 ? `${(x * 100).toFixed(x < 0.0001 ? 3 : 2).replace('.', ',')} cent` : `${x.toFixed(2).replace('.', ',')} €`);
+
+const DATI_PERSONALI = [
+  ['email', /[\w.+-]+@[\w-]+\.[\w.-]+/],
+  ['telefono', /(?:\+39[\s.]?)?\b(?:3\d{2}|0\d{1,3})[\s./-]?\d{3}[\s.-]?\d{3,4}\b/],
+  ['codice fiscale', /\b[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]\b/i],
+  ['IBAN', /\bIT\d{2}[A-Z]\d{10}[0-9A-Z]{12}\b/i],
+  ['targa', /\b[A-Z]{2}\s?\d{3}\s?[A-Z]{2}\b/],
+];
+/** I tipi di dato personale riconoscibili in un testo (email, telefono, codice fiscale, IBAN, targa). */
+export const datiPersonali = (t) => DATI_PERSONALI.filter(([, re]) => re.test(String(t || ''))).map(([nome]) => nome);
 
 // ---------------------------------------------------------------------------
 // Il motore: esegue il grafo (stessa logica del prototipo Python)
@@ -333,6 +373,12 @@ function svg(tag, attrs = {}, ...kids) {
   return n;
 }
 const LIVELLI = { informato: 'è informata', approva: 'approva', decide: 'decide' };
+/** Cosa deve fare chi esegue la demo quando tocca a una persona nel ciclo (app: true nella vista «App»). */
+const GUIDA_UMANO = {
+  approva: (n, app) => `Tocca a voi: siete «${n.nome}». Leggete la bozza, correggetela se serve, poi ${app ? '«✓ Approva e invia» o «✗ Rimanda indietro»' : '«✓ Approvo» o «✗ Non approvo»'}.`,
+  decide: (n) => `Tocca a voi: siete «${n.nome}». Leggete cosa arriva, scrivete la decisione e premete «Decidi».`,
+  informato: (n, app) => `«${n.nome}» viene informata: leggete cosa arriva e premete ${app ? '«Ho letto»' : '«Ho letto, prosegui»'}.`,
+};
 const W = 180;
 const H = 64;
 
@@ -418,20 +464,21 @@ function graphView(D) {
 export function mountProtoApp(root, D, opts = {}) {
   if (!document.getElementById('pa-stile')) document.head.append(el('style', { id: 'pa-stile' }, STILE));
   const autonomo = Boolean(opts.autonomo);
-  const impostazioni = { ollamaUrl: 'http://localhost:11434/v1', ollamaModello: 'qwen2.5:7b', chiave: '', claudeModello: 'claude-opus-5-5', ...(opts.impostazioni || {}) };
+  const impostazioni = { ollamaUrl: 'http://localhost:11434/v1', ollamaModello: 'qwen2.5:7b', chiave: '', claudeModello: 'claude-opus-5-5',
+    openaiChiave: '', openaiModello: 'gpt-5-mini', ...(opts.impostazioni || {}) };
   const modelli = autonomo
-    ? [{ id: 'ollama', nome: 'Ollama (modello open sul computer)' }, { id: 'claude', nome: 'Claude (con chiave API)' }]
+    ? [{ id: 'claude', nome: 'Claude (con chiave API)' }, { id: 'openai', nome: 'OpenAI GPT (con chiave API)' }, { id: 'ollama', nome: 'Ollama (modello open sul computer)' }]
     : (opts.modelli || []);
   let modo = opts.modo && modelli.some((m) => m.id === opts.modo) ? opts.modo : 'simulazione';
   let corsa = 0;
   let vista = opts.vista === 'quinte' ? 'quinte' : 'app';
 
   const select = el('select', { 'aria-label': 'Chi scrive le risposte degli agenti', onchange: () => { modo = select.value; aggiornaSet(); } },
-    el('option', { value: 'simulazione' }, 'Simulazione: le risposte le scrivete voi'),
+    el('option', { value: 'simulazione' }, 'Simulazione: le risposte degli agenti le scrivete voi'),
     modelli.map((m) => el('option', { value: m.id }, m.nome)));
   select.value = modo;
 
-  const input = (key, attrs) => el('input', { ...attrs, value: impostazioni[key], oninput: (e) => { impostazioni[key] = e.target.value; } });
+  const input = (key, attrs) => el('input', { ...attrs, value: impostazioni[key], oninput: (e) => { impostazioni[key] = e.target.value; aggiornaSet(); } });
   const setOllama = el('div', { class: 'pa-set', hidden: true },
     el('label', {}, 'Indirizzo', input('ollamaUrl', { 'aria-label': 'Indirizzo di Ollama' })),
     el('label', {}, 'Modello', input('ollamaModello', { 'aria-label': 'Modello di Ollama', style: 'min-width:140px' })),
@@ -441,9 +488,34 @@ export function mountProtoApp(root, D, opts = {}) {
     el('label', {}, 'Chiave API', input('chiave', { type: 'password', autocomplete: 'off', placeholder: 'sk-ant-…', 'aria-label': 'Chiave API di Anthropic' })),
     el('label', {}, 'Modello', input('claudeModello', { 'aria-label': 'Modello Claude', style: 'min-width:150px' })),
     el('small', {}, 'La chiave resta in questa pagina: non viene salvata né inviata ad altri che ad Anthropic. Chiudendo la pagina sparisce.'));
+  const setOpenai = el('div', { class: 'pa-set', hidden: true },
+    el('label', {}, 'Chiave API', input('openaiChiave', { type: 'password', autocomplete: 'off', placeholder: 'sk-…', 'aria-label': 'Chiave API di OpenAI' })),
+    el('label', {}, 'Modello', input('openaiModello', { 'aria-label': 'Modello OpenAI', style: 'min-width:150px' })),
+    el('small', {}, 'La chiave resta in questa pagina: non viene salvata né inviata ad altri che a OpenAI. Chiudendo la pagina sparisce.'));
+  // L'avviso sulla modalità: chi fa il lavoro degli agenti, e come farlo fare davvero a un modello
+  const avviso = el('div', { class: 'pa-avviso', role: 'note' });
   function aggiornaSet() {
     setOllama.hidden = !(autonomo && modo === 'ollama');
     setClaude.hidden = !(autonomo && modo === 'claude');
+    setOpenai.hidden = !(autonomo && modo === 'openai');
+    const senzaChiave = autonomo && ((modo === 'claude' && !impostazioni.chiave.trim()) || (modo === 'openai' && !impostazioni.openaiChiave.trim()));
+    if (senzaChiave) {
+      avviso.className = 'pa-avviso';
+      avviso.replaceChildren(el('span', {}, '🔑 Incollate qui sopra la ', el('b', {}, 'chiave API'), ': senza, gli agenti non possono rispondere e le loro risposte dovrete scriverle voi.'));
+    } else if (modo !== 'simulazione') {
+      avviso.className = 'pa-avviso ok';
+      avviso.replaceChildren('✓ Gli agenti lavorano davvero: ogni loro passo è una chiamata a ', el('b', {}, nomeModello()),
+        '. Sotto ogni passo trovate quanto costa (una stima) e cosa riceve, per l\'etica.');
+    } else if (autonomo) {
+      avviso.className = 'pa-avviso';
+      avviso.replaceChildren('⚠️ ', el('b', {}, 'Simulazione:'), ' gli agenti non rispondono da soli, le loro risposte le scrivete voi. ',
+        'Per automatizzare le loro fasi scegliete in alto ', el('b', {}, 'Claude'), ' o ', el('b', {}, 'OpenAI'), ' e incollate la chiave API (resta solo in questa pagina), oppure ', el('b', {}, 'Ollama'), ' sul computer.');
+    } else {
+      avviso.className = 'pa-avviso';
+      avviso.replaceChildren(el('span', {}, '⚠️ ', el('b', {}, 'Simulazione:'), ' gli agenti non rispondono da soli, le loro risposte le scrivete voi. ',
+        modelli.length ? ['Per farli lavorare davvero scegliete in alto ', el('b', {}, modelli[0].nome), '.']
+          : ['Nessun modello è collegato: il docente può impostare la chiave del corso in ', el('b', {}, 'Esporta → Modello AI'), ', oppure inserite la vostra in ', el('b', {}, 'Esporta → La vostra chiave API'), '.']));
+    }
   }
 
   const graphBox = el('section', { class: 'pa-graph', 'aria-label': 'Grafo del workflow' });
@@ -455,6 +527,18 @@ export function mountProtoApp(root, D, opts = {}) {
   const vistaBox = el('div', { class: 'pa-seg', role: 'group', 'aria-label': 'Vista' },
     vistaBtn('app', '📱 App', "Come la vede chi la usa, con le scrivanie delle persone nel ciclo"),
     vistaBtn('quinte', '🔍 Dietro le quinte', 'Solo il grafo e i passi degli agenti'));
+  // «Cosa fare adesso»: una riga sempre visibile che dice a chi esegue la demo cosa deve fare per andare avanti
+  const guidaBar = el('div', { class: 'pa-guida', role: 'status', 'aria-live': 'polite' });
+  let evidenziato = null;
+  let passo = 0;
+  function guida(testo, bersaglio) {
+    evidenziato?.classList.remove('pa-evidenzia');
+    evidenziato = bersaglio || null;
+    const mostra = () => { if (!bersaglio) return; bersaglio.classList.remove('pa-evidenzia'); void bersaglio.offsetWidth; bersaglio.classList.add('pa-evidenzia'); bersaglio.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    guidaBar.replaceChildren(...[passo ? el('span', { class: 'pa-passo' }, `Passo ${passo}`) : null, el('span', { class: 'testo' }, '👉 ', testo),
+      bersaglio ? el('button', { type: 'button', onclick: mostra }, 'Mostrami dove') : null].filter(Boolean));
+    if (bersaglio) requestAnimationFrame(mostra);
+  }
   const pa = el('div', { class: 'pa' },
     el('header', { class: 'pa-head' },
       el('div', { class: 'pa-logo', 'aria-hidden': 'true' }, '▶'),
@@ -462,7 +546,7 @@ export function mountProtoApp(root, D, opts = {}) {
       el('div', { class: 'pa-mode' }, vistaBox, select,
         el('button', { class: 'pa-btn', type: 'button', onclick: () => avvia() }, '↺ Ricomincia'),
         opts.chiudi ? el('button', { class: 'pa-btn', type: 'button', 'aria-label': 'Chiudi', onclick: opts.chiudi }, '✕') : null)),
-    setOllama, setClaude,
+    setOllama, setClaude, setOpenai, avviso, guidaBar,
     el('div', { class: 'pa-body' }, phoneCol, deskCol,
       el('div', { class: 'pa-back' }, el('p', { class: 'pa-col-title pa-col pa-back-title' }, '⚙️ Dietro le quinte'), graphBox, el('div', { class: 'pa-scroll' }, run))));
   root.replaceChildren(pa);
@@ -500,6 +584,20 @@ export function mountProtoApp(root, D, opts = {}) {
       const j = await r.json();
       return String(j.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     }
+    if (modo === 'openai') {
+      if (!impostazioni.openaiChiave.trim()) throw new Error('manca la chiave API di OpenAI');
+      const model = impostazioni.openaiModello.trim() || 'gpt-5-mini';
+      const ragiona = /^(gpt-5|o\d)/i.test(model); // i modelli che ragionano non accettano temperature
+      const r = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${impostazioni.openaiChiave.trim()}` },
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: args.sistema }, { role: 'user', content: args.messaggio }],
+          ...(ragiona ? { max_completion_tokens: 4000, reasoning_effort: 'low' } : { max_tokens: 1500, temperature: args.temperatura ?? 0.2 }) }),
+      }).catch(() => { throw new Error('OpenAI non risponde: controllate la connessione'); });
+      if (r.status === 401) throw new Error('la chiave API di OpenAI non è valida');
+      if (!r.ok) throw new Error(`OpenAI ha risposto ${r.status}`);
+      const j = await r.json();
+      return String(j.choices?.[0]?.message?.content || '').trim();
+    }
     if (!impostazioni.chiave.trim()) throw new Error('manca la chiave API di Anthropic');
     const { default: Anthropic } = await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.6.0/+esm');
     const client = new Anthropic({ apiKey: impostazioni.chiave.trim(), dangerouslyAllowBrowser: true });
@@ -512,10 +610,11 @@ export function mountProtoApp(root, D, opts = {}) {
     });
     return risposta.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
   }
-  const nomeModello = () => {
+  function nomeModello() {
     if (!autonomo) return modelli.find((m) => m.id === modo)?.modello || modo;
-    return modo === 'ollama' ? `${impostazioni.ollamaModello} (Ollama)` : impostazioni.claudeModello;
-  };
+    if (modo === 'ollama') return `${impostazioni.ollamaModello} (Ollama)`;
+    return modo === 'openai' ? impostazioni.openaiModello : impostazioni.claudeModello;
+  }
 
   /** La vista «App»: lo schermo della persona (a sinistra) e le scrivanie degli umani nel ciclo (al centro). */
   function vistaApp(vivo) {
@@ -589,6 +688,7 @@ export function mountProtoApp(root, D, opts = {}) {
         resolve(v);
       };
       const livello = n.livello || 'approva';
+      guida(GUIDA_UMANO[livello]?.(n, true) || GUIDA_UMANO.approva(n, true), d.box);
       const arrivo = el('details', { open: livello !== 'approva' || !bozza }, el('summary', {}, 'Cosa arriva'), textBox(arriva));
       let parti;
       if (livello === 'informato') {
@@ -612,11 +712,11 @@ export function mountProtoApp(root, D, opts = {}) {
             } }, '✓ Approva e invia'),
             el('button', { class: 'pa-btn no', type: 'button', onclick: () => finisci({ approvato: false, nota: nota.value.trim() }, `✗ Rimandato indietro${nota.value.trim() ? `: ${nota.value.trim()}` : ''}`) }, '✗ Rimanda indietro'))];
       }
-      d.body.replaceChildren(...parti.flat().filter(Boolean));
+      d.body.replaceChildren(el('p', { class: 'pa-note' }, '⚖️ Punto di controllo umano: qui decide una persona, non il modello.'), ...parti.flat().filter(Boolean));
       d.box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       d.box.querySelector('textarea, .pa-btn')?.focus({ preventScroll: true });
     }));
-    return { chi, msg, componi, fase, lavora, stato: (t) => status.replaceChildren(t) };
+    return { chi, msg, componi, fase, lavora, compose, stato: (t) => status.replaceChildren(t) };
   }
 
   async function avvia() {
@@ -635,6 +735,30 @@ export function mountProtoApp(root, D, opts = {}) {
     }
     const mai = new Promise(() => {});
     let simCard = null;
+    passo = 0;
+    const conto = { chiamate: 0, inTok: 0, outTok: 0, euro: 0 };
+    const etica = { pii: [], umani: 0, ritorni: 0 };
+    const misure = {}; // l'ultima chiamata vera di ogni agente: token e costo
+    /** Costo ed etica di un'attività di un agente, sotto la sua risposta. */
+    const attivita = (n, ag, messaggio, testo, misura) => {
+      const taglia = ag?.taglia || 'medio';
+      const m = misura || { inTok: stimaToken(`${ag?.prompt || ''}${messaggio}`), outTok: stimaToken(testo) };
+      const c = misura ? misura.c : stimaCosto(m.inTok, m.outTok, taglia);
+      const pii = datiPersonali(messaggio);
+      if (pii.length) etica.pii.push(`${n.nome} (${pii.join(', ')})`);
+      const num = (x) => x.toLocaleString('it-IT');
+      return el('div', { class: 'pa-attivita' },
+        el('div', {}, `💶 ${misura ? 'Costo' : 'Se lo facesse un modello'}: ~${num(m.inTok)} token in, ~${num(m.outTok)} out · taglia ${taglia} · ≈ ${euro(c)}`),
+        pii.length ? el('div', { class: 'pii' }, `⚠️ Ha ricevuto dati personali (${pii.join(', ')}): servono davvero a questo agente?`)
+          : el('div', { class: 'ok' }, '✓ Nessun dato personale riconoscibile in ciò che riceve'),
+        ag?.regole ? el('div', {}, `⚖️ Regole e limiti: ${ag.regole}`) : null,
+        ag?.passaMano ? el('div', {}, `🧑 Passa la mano a una persona: ${ag.passaMano}`) : null);
+    };
+    const conGuida = (testo, card) => { guida(testo, card); return card; };
+    const avvisaDati = (testo) => {
+      const pii = datiPersonali(testo);
+      if (pii.length) add(el('p', { class: 'pa-line' }, `⚠️ Il caso contiene dati personali (${pii.join(', ')}): arriveranno agli agenti che lo leggono. Nel vostro sistema, chi li toglie?`));
+    };
     const app = vista === 'app' ? vistaApp(vivo) : null;
     let risposto = false;
     const STATO = { ingresso: () => 'Pronta', agente: (n) => `⚙️ ${n.nome} sta lavorando…`, umano: (n) => `⏳ Ora tocca a: ${n.nome}`, uscita: () => '✓ Fatto' };
@@ -643,11 +767,13 @@ export function mountProtoApp(root, D, opts = {}) {
         if (!vivo()) return;
         g.on(k);
         const n = D.nodi.find((x) => x.key === k);
+        passo += 1;
         app?.stato(STATO[n.tipo]?.(n) || '');
+        if (n.tipo === 'agente' && modo !== 'simulazione') guida(`⚙️ «${n.nome}» sta lavorando con ${nomeModello()}: aspettate qualche secondo, non serve fare nulla.`);
       },
       frecce: (fs) => vivo() && fs.forEach((f) => g.used(f)),
       nota: (t) => vivo() && add(el('p', { class: 'pa-line' }, t)),
-      ritorno: (f, nodo) => vivo() && add(el('p', { class: 'pa-line' }, `↺ Si torna a ${nodo.nome}`)),
+      ritorno: (f, nodo) => { if (!vivo()) return; etica.ritorni += 1; add(el('p', { class: 'pa-line' }, `↺ Si torna a ${nodo.nome}`)); },
       nomeModello,
       get modello() {
         if (modo === 'simulazione') return null;
@@ -655,12 +781,24 @@ export function mountProtoApp(root, D, opts = {}) {
           if (!vivo()) return mai;
           const chi = args.tipo === 'agente' ? `🤖 ${D.agenti[args.agente]?.nome || 'Agente'} sta pensando` : 'Il modello sceglie la strada';
           const attesa = add(el('div', { class: 'pa-line' }, `${chi} `, el('span', { class: 'pa-wait', 'aria-hidden': 'true' }, el('i'), el('i'), el('i'))));
-          try { return await chiamaModello(args); } finally { attesa.remove(); }
+          try {
+            const r = await chiamaModello(args);
+            if (r != null) {
+              const taglia = args.agente ? D.agenti[args.agente]?.taglia : 'piccolo';
+              const inTok = stimaToken(`${args.sistema || ''}${args.messaggio || ''}`);
+              const outTok = stimaToken(r);
+              const c = stimaCosto(inTok, outTok, taglia);
+              Object.assign(conto, { chiamate: conto.chiamate + 1, inTok: conto.inTok + inTok, outTok: conto.outTok + outTok, euro: conto.euro + c });
+              if (args.tipo === 'agente') misure[args.agente] = { inTok, outTok, c };
+            }
+            return r;
+          } finally { attesa.remove(); }
         };
       },
-      input: (n) => (!vivo() ? mai : app ? app.componi({
+      input: (n) => (!vivo() ? mai : app ? (guida(`Scegliete un caso pronto (o scrivete la richiesta di ${app.chi}) e premete «Invia»: è da qui che parte tutto.`, app.compose), app.componi({
         placeholder: n.nome, valore: opts.caso || '', casi: (D.casi || []).filter((c) => c && c.testo), primario: 'Invia',
-      }).then((testo) => {
+      })).then((testo) => {
+        avvisaDati(testo);
         app.msg('me', testo);
         app.fase('durante');
         add(el('div', { class: 'pa-card ingresso done-card' }, el('h3', {}, `▶ ${n.nome}`), textBox(testo)));
@@ -668,14 +806,14 @@ export function mountProtoApp(root, D, opts = {}) {
       }) : attendi((done) => {
         const ta = el('textarea', { placeholder: 'Scrivete il caso, come arriverebbe davvero: per esempio la richiesta di una persona', 'aria-label': `Input: ${n.nome}` });
         if (opts.caso) ta.value = opts.caso;
-        const go = () => { if (ta.value.trim()) done(ta.value.trim(), ta.value.trim()); else ta.focus(); };
+        const go = () => { if (ta.value.trim()) { avvisaDati(ta.value); done(ta.value.trim(), ta.value.trim()); } else ta.focus(); };
         ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) go(); });
         const casi = (D.casi || []).filter((c) => c && c.testo);
-        return el('div', { class: 'pa-card ingresso' }, el('h3', {}, `▶ ${n.nome}`), el('p', { class: 'pa-note' }, 'Da dove parte il caso.'),
+        return conGuida('Scegliete un caso pronto (o scrivetene uno) e premete «Avvia il workflow»: è da qui che parte tutto.', el('div', { class: 'pa-card ingresso' }, el('h3', {}, `▶ ${n.nome}`), el('p', { class: 'pa-note' }, 'Da dove parte il caso.'),
           casi.length ? el('div', { class: 'pa-casi', role: 'group', 'aria-label': 'Casi pronti' },
             casi.map((c) => el('button', { class: 'pa-caso', type: 'button', title: c.testo, onclick: () => { ta.value = c.testo; ta.focus(); } }, c.etichetta))) : null,
           ta,
-          el('div', { class: 'pa-actions' }, el('button', { class: 'pa-btn primary', type: 'button', onclick: go }, 'Avvia il workflow')));
+          el('div', { class: 'pa-actions' }, el('button', { class: 'pa-btn primary', type: 'button', onclick: go }, 'Avvia il workflow'))));
       })),
       agente: (n, ag, messaggio) => (!vivo() ? mai : attendi((done) => {
         const card = el('div', { class: 'pa-card agente' });
@@ -688,52 +826,59 @@ export function mountProtoApp(root, D, opts = {}) {
           el('details', { open: true }, el('summary', {}, 'Cosa riceve'), textBox(messaggio)),
           ag ? el('details', {}, el('summary', {}, 'Il suo prompt'), textBox(ag.prompt, true)) : el('p', { class: 'pa-note' }, 'Questo nodo non ha un agente.'),
           ta, el('div', { class: 'pa-actions' }, el('button', { class: 'pa-btn primary', type: 'button', onclick: go }, 'Invia la risposta')));
+        guida(`✍️ Simulazione: scrivete voi la risposta di «${n.nome}», come la darebbe seguendo il suo prompt, e premete «Invia la risposta». Per farla scrivere a un modello, sceglietelo in alto.`, card);
         return card;
       })),
       risposta: (n, testo, messaggio) => {
         if (!vivo()) return;
         // scritta da voi: va sotto la sua scheda; dal modello: una scheda nuova
+        const ag = n.agente ? D.agenti[n.agente] : null;
         if (simCard) {
-          simCard.append(el('p', { class: 'pa-reply-label' }, 'Risponde'), el('div', { class: 'pa-reply' }, testo));
+          simCard.append(el('p', { class: 'pa-reply-label' }, 'Risponde'), el('div', { class: 'pa-reply' }, testo), attivita(n, ag, messaggio, testo, null));
           simCard = null;
           return;
         }
         add(el('div', { class: 'pa-card agente' }, el('h3', {}, `🤖 ${n.nome}`, el('span', { class: 'pa-chip' }, nomeModello())),
           n.nota ? el('p', { class: 'pa-note' }, n.nota) : null,
-          el('details', {}, el('summary', {}, 'Cosa riceve'), textBox(messaggio)), el('p', { class: 'pa-reply-label' }, 'Risponde'), el('div', { class: 'pa-reply' }, testo)));
+          el('details', {}, el('summary', {}, 'Cosa riceve'), textBox(messaggio)), el('p', { class: 'pa-reply-label' }, 'Risponde'), el('div', { class: 'pa-reply' }, testo),
+          attivita(n, ag, messaggio, testo, misure[n.agente] || null)));
+        delete misure[n.agente];
       },
       chiediAllaPersona: app ? async (n, domanda) => {
         if (!vivo()) return mai;
         app.msg('ai', domanda, `Assistente AI · ${n.nome}`);
         app.stato(`💬 L'assistente aspetta la risposta di ${app.chi}`);
+        guida(`💬 L'assistente fa una domanda a ${app.chi}: rispondete voi al suo posto, nel telefono, e premete «Rispondi».`, app.compose);
         const r = await app.componi({ placeholder: 'Rispondi…', primario: 'Rispondi', secondario: 'Non rispondo' });
         if (r) app.msg('me', r); else app.msg('sys', `${app.chi} non risponde`);
         add(el('p', { class: 'pa-line' }, `💬 ${app.chi} risponde: ${r || '(nessuna risposta)'}`));
         app.stato(`⚙️ ${n.nome} riparte`);
         return r;
       } : undefined,
-      umano: (n, arriva, bozza) => (!vivo() ? mai : app ? app.lavora(n, arriva, bozza) : attendi((done) => {
+      umano: (n, arriva, bozza) => (!vivo() ? mai : (etica.umani += 1, app) ? app.lavora(n, arriva, bozza) : attendi((done) => {
         const livello = n.livello || 'approva';
         const head = [el('h3', {}, `🧑 ${n.nome}`, el('span', { class: 'pa-chip' }, LIVELLI[livello] || livello)),
-          n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, el('details', { open: true }, el('summary', {}, 'Cosa arriva'), textBox(arriva))];
+          n.nota ? el('p', { class: 'pa-note' }, n.nota) : null, el('p', { class: 'pa-note' }, '⚖️ Punto di controllo umano: qui decide una persona, non il modello.'),
+          el('details', { open: true }, el('summary', {}, 'Cosa arriva'), textBox(arriva))];
+        const testoGuida = (GUIDA_UMANO[livello] || GUIDA_UMANO.approva)(n, false);
         if (livello === 'informato') {
-          return el('div', { class: 'pa-card umano' }, head, el('div', { class: 'pa-actions' },
-            el('button', { class: 'pa-btn primary', type: 'button', onclick: () => done({ approvato: true }, '✓ Letto') }, 'Ho letto, prosegui')));
+          return conGuida(testoGuida, el('div', { class: 'pa-card umano' }, head, el('div', { class: 'pa-actions' },
+            el('button', { class: 'pa-btn primary', type: 'button', onclick: () => done({ approvato: true }, '✓ Letto') }, 'Ho letto, prosegui'))));
         }
         if (livello === 'decide') {
           const ta = el('textarea', { placeholder: `Cosa decide ${n.nome}?`, 'aria-label': `Decisione di ${n.nome}` });
-          return el('div', { class: 'pa-card umano' }, head, ta, el('div', { class: 'pa-actions' },
-            el('button', { class: 'pa-btn primary', type: 'button', onclick: () => done({ approvato: true, testo: ta.value.trim() }, `Decisione: ${ta.value.trim() || '(nessuna)'}`) }, 'Decidi')));
+          return conGuida(testoGuida, el('div', { class: 'pa-card umano' }, head, ta, el('div', { class: 'pa-actions' },
+            el('button', { class: 'pa-btn primary', type: 'button', onclick: () => done({ approvato: true, testo: ta.value.trim() }, `Decisione: ${ta.value.trim() || '(nessuna)'}`) }, 'Decidi'))));
         }
         const ta = el('textarea', { placeholder: 'Se non approvate: cosa non va?', 'aria-label': 'Cosa non va', style: 'min-height:54px' });
-        return el('div', { class: 'pa-card umano' }, head, ta, el('div', { class: 'pa-actions' },
+        return conGuida(testoGuida, el('div', { class: 'pa-card umano' }, head, ta, el('div', { class: 'pa-actions' },
           el('button', { class: 'pa-btn ok', type: 'button', onclick: () => done({ approvato: true }, '✓ Approvato') }, '✓ Approvo'),
-          el('button', { class: 'pa-btn no', type: 'button', onclick: () => done({ approvato: false, nota: ta.value.trim() }, `✗ Non approvato${ta.value.trim() ? `: ${ta.value.trim()}` : ''}`) }, '✗ Non approvo')));
+          el('button', { class: 'pa-btn no', type: 'button', onclick: () => done({ approvato: false, nota: ta.value.trim() }, `✗ Non approvato${ta.value.trim() ? `: ${ta.value.trim()}` : ''}`) }, '✗ Non approvo'))));
       })),
-      scegli: (n, nomi, risultato) => (!vivo() ? mai : attendi((done) => el('div', { class: 'pa-card' },
+      scegli: (n, nomi, risultato) => (!vivo() ? mai : attendi((done) => conGuida(`🔀 Scegliete voi la strada dopo «${n.nome}»: ${modo === 'simulazione' || n.tipo !== 'agente' ? 'leggete il risultato e premete la condizione che vale' : 'il modello non ha saputo scegliere'}.`, el('div', { class: 'pa-card' },
         el('h3', {}, 'Dove si va adesso?'),
         el('p', { class: 'pa-note' }, `Dopo ${n.nome}: scegliete la strada che vale per questo risultato.`),
-        el('div', { class: 'pa-actions' }, nomi.map((x, i) => el('button', { class: 'pa-btn', type: 'button', onclick: () => done(i, `→ ${x}`) }, x)))))),
+        el('div', { class: 'pa-actions' }, nomi.map((x, i) => el('button', { class: 'pa-btn', type: 'button', onclick: () => done(i, `→ ${x}`) }, x))))))),
       uscita: (n, finale, percorso, perPersona) => {
         if (!vivo()) return;
         if (app && !risposto) {
@@ -772,14 +917,30 @@ export function mountProtoApp(root, D, opts = {}) {
       inserisci.textContent = '✓ Inserito nel Capitolo 8';
       inserisci.disabled = true;
     } }, 'Inserisci il registro nel Capitolo 8') : null;
+    const num = (x) => x.toLocaleString('it-IT');
+    const bilancio = el('div', { class: 'pa-bilancio' },
+      el('div', {}, el('h4', {}, '💶 Costi del caso'),
+        conto.chiamate
+          ? el('ul', {}, el('li', {}, `${conto.chiamate} chiamate al modello, ~${num(conto.inTok + conto.outTok)} token`),
+            el('li', {}, `≈ ${euro(conto.euro)} per questo caso, con le taglie scelte nel Capitolo 5`),
+            el('li', {}, `≈ ${euro(conto.euro * 1000)} ogni 1.000 casi: confrontatelo con le ore risparmiate (Capitolo 9)`))
+          : el('p', { class: 'pa-note' }, 'Simulazione: nessuna chiamata, nessun costo. Sotto ogni agente c\'è la stima di quanto costerebbe con un modello.')),
+      el('div', {}, el('h4', {}, '⚖️ Etica del caso'),
+        el('ul', {},
+          el('li', {}, etica.pii.length ? `Dati personali arrivati a: ${etica.pii.join('; ')}` : 'Nessun dato personale riconoscibile è arrivato agli agenti'),
+          el('li', {}, etica.umani ? `Una persona è intervenuta ${etica.umani === 1 ? 'una volta' : `${etica.umani} volte`}: lì il modello non decide` : 'Nessuna persona è intervenuta: chi controlla questo caso?'),
+          etica.ritorni ? el('li', {}, `${etica.ritorni === 1 ? 'Un ritorno indietro' : `${etica.ritorni} ritorni indietro`}: qualcosa è stato corretto prima di arrivare alla persona`) : null)));
     add(el('div', { class: 'pa-card fine' },
       el('h3', {}, '✓ Fine del caso'),
       el('div', { class: 'pa-stats' },
         el('span', {}, el('b', {}, String(esito.passi)), 'passi'),
         el('span', {}, el('b', {}, String(esito.chiamate)), 'chiamate al modello'),
         el('span', {}, el('b', {}, esito.modello || 'simulazione'), 'chi ha risposto')),
+      bilancio,
       el('details', {}, el('summary', {}, 'Il registro'), textBox(esito.registro, true)),
       el('div', { class: 'pa-actions' }, inserisci, copia, scarica, el('button', { class: 'pa-btn', type: 'button', onclick: () => avvia() }, '↺ Un altro caso'))));
+    passo = 0;
+    guida('✓ Caso finito. Qui sotto trovate costi ed etica del caso; «↺ Un altro caso» per riprovare.', run.lastElementChild);
   }
 
   avvia();

@@ -103,6 +103,8 @@ export function protoModel(group, { groups = [group], workflowId } = {}) {
             versione: (a.versioni || []).length,
             prompt: p.testo,
             ricostruito: p.ricostruito,
+            regole: a.regole || '',
+            passaMano: a.umano || '',
           });
         }
         nodo.agente = agenti.get(ref).key;
@@ -504,7 +506,9 @@ export function protoData(group, { groups = [group], workflowId } = {}) {
   if (!m) return null;
   const doc = group.data || {};
   const titoloParte = filled(doc.titolo) ? doc.titolo.trim() : group.name;
-  const agenti = Object.fromEntries(m.agenti.map((a) => [a.key, { nome: a.nome, socratico: a.socratico, temperatura: a.temperatura, prompt: a.prompt, origine: a.origine }]));
+  // taglia, regole e «passa la mano»: l'app li mostra sotto ogni passo, per i costi e per l'etica
+  const agenti = Object.fromEntries(m.agenti.map((a) => [a.key, { nome: a.nome, socratico: a.socratico, temperatura: a.temperatura, prompt: a.prompt, origine: a.origine,
+    taglia: a.taglia || 'medio', regole: corto(a.regole, 240), passaMano: corto(a.passaMano, 200) }]));
   return {
     titolo: `${titoloParte} · ${m.wf.nome || 'Workflow'}`,
     titoloParte,

@@ -418,11 +418,30 @@ AIM-PRO Lab a partire dai Capitoli 5–7 (agenti, prompt, grafo). Si rigenera da
 
 **Provarla, in due modi:**
 - **▶ Prova il prototipo**, nel Capitolo 8: l'app si apre sopra la pagina, senza installare nulla. Gli agenti li fa
-  rispondere il **modello del corso** (lo stesso di Maia: Claude con `ANTHROPIC_API_KEY`, oppure Ollama), oppure si sceglie
-  la **simulazione** e le risposte le scrive il gruppo.
+  rispondere il **modello del corso** (lo stesso di Maia: quello scelto dal docente in Esporta → Modello AI, o la chiave
+  propria degli studenti), oppure si sceglie la **simulazione** e le risposte le scrive il gruppo.
 - **⬇ Scarica l'app**: un solo file, `prototipo-<task-force>.html`, che si apre con un **doppio clic** nel browser, su
-  qualunque computer, anche senza internet (in simulazione). Per far rispondere un modello si sceglie in alto **Ollama**
-  (sul computer, avviato con `OLLAMA_ORIGINS=*`) o **Claude** (incollando una chiave API, che resta nella pagina).
+  qualunque computer, anche senza internet (in simulazione). Per far rispondere un modello si sceglie in alto **Claude** o
+  **OpenAI** (incollando una chiave API, che resta nella pagina) oppure **Ollama** (sul computer, avviato con
+  `OLLAMA_ORIGINS=*`). È la stessa app che si apre dentro le slide del pitch.
+
+**Chi esegue la demo sa sempre cosa fare.** Sotto la testata dell'app:
+- un **avviso** dice chi fa il lavoro degli agenti: il modello (e quale), oppure la simulazione, con come collegare un
+  modello (la chiave del corso, la propria, o quella da incollare nel file scaricato);
+- la barra **👉 Cosa fare adesso**, con il numero del passo, dice in una riga cosa serve per andare avanti («Scegliete un
+  caso e premete Invia», «L'agente sta lavorando: aspettate», «Tocca a voi: siete la Segreteria, approvate o rimandate
+  indietro», «Simulazione: scrivete voi la risposta di…», «Scegliete la strada»). **Mostrami dove** illumina il riquadro
+  su cui agire.
+
+**Costi ed etica di ogni attività.** Sotto la risposta di ogni agente:
+- **💶 costo**: token in ingresso e in uscita (stima: un token ≈ 4 caratteri) e costo indicativo con la **taglia** scelta
+  nel Capitolo 5 (prezzi di listino tipici per piccolo, medio, grande). In simulazione: quanto costerebbe con un modello;
+- **⚖️ etica**: se ha ricevuto **dati personali** riconoscibili (email, telefono, codice fiscale, IBAN, targa), le sue
+  **regole e limiti** e quando **passa la mano** a una persona (Capitolo 5). Le scrivanie delle persone ricordano che lì
+  c'è un punto di controllo umano.
+
+Alla fine del caso, il **bilancio**: chiamate, token, costo del caso e ogni 1.000 casi (da confrontare con il Capitolo 9);
+a quali agenti sono arrivati dati personali, quante volte è intervenuta una persona, quanti ritorni indietro.
 
 L'app ha due viste, da scegliere in alto:
 
