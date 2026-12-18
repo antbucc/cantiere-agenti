@@ -654,58 +654,54 @@ function analisi() {
 }
 
 // ---------------------------------------------------------------------------
-// Capitolo 11 · Etica e sostenibilità
+// Etica e sostenibilità
 // ---------------------------------------------------------------------------
 
 function etica() {
   return frame('etica', [
-    'Riprendete la checklist: per ogni domanda, cosa avevate <b>previsto venerdì</b> e cosa avete <b>osservato sabato</b> nei test.',
-    "Collocate lo scenario in una fascia dell'AI Act e motivate.",
-    'Scegliete il livello di supervisione umana e fate il bilancio di sobrietà: si poteva fare con meno?',
+    'Tre domande di etica: <b>chi</b> può essere danneggiato, cosa succede <b>quando sbaglia</b>, quale <b>rischio resta</b>. Partite da quello che avete visto nella prova del prototipo.',
+    "Collocate il progetto in una fascia dell'AI Act, motivate, e scegliete quanto controllo umano serve.",
+    'Sostenibilità: si poteva fare con meno? Chiamate, agenti tolti, costo sul volume vero, lavoro delle persone.',
+    'Queste risposte finiscono nel libro e nelle slide del pitch: scrivetele come le direste a chi non c\'era.',
   ],
-  h('div', { class: 'table-wrap' }, h('table', { class: 'grid-table etica' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Domanda'), h('th', {}, 'Previsto · venerdì'), h('th', {}, 'Osservato · sabato'), h('th', {}, 'Cosa cambiamo'))),
-    h('tbody', {}, DOMANDE_ETICA.map((q, i) => {
-      const base = ['etica', 'q' + (i + 1)];
-      return h('tr', {},
-        h('th', { scope: 'row', class: 'q' }, h('span', { class: 'mono qn' }, String(i + 1)), q),
-        h('td', { 'data-label': 'Previsto · venerdì' }, field([...base, 'previsto'], { rows: 2 })),
-        h('td', { 'data-label': 'Osservato · sabato' }, field([...base, 'osservato'], { rows: 2 })),
-        h('td', { 'data-label': 'Cosa cambiamo' }, field([...base, 'cambiamo'], { rows: 2 })));
-    })))),
+  sub('Etica', 'chi proteggiamo'),
+  fieldsOf(['etica'], FIELDS.etica, { rows: 3 }),
+  h('details', { class: 'proto-how' },
+    h('summary', {}, 'Le dieci domande della checklist, per ragionare (non da compilare)'),
+    h('ol', { class: 'small' }, DOMANDE_ETICA.map((q) => h('li', {}, q)))),
   sub('AI Act e supervisione'),
   h('div', { class: 'grid2' },
     select(['etica', 'fascia'], FASCE, { label: "Fascia dell'AI Act" }),
     select(['etica', 'supervisione'], SUPERVISIONE, { label: 'Livello di supervisione' })),
-  field(['etica', 'fasciaMotivo'], { label: 'Perché questa fascia', ph: 'Quale uso, quali persone, quali obblighi ne derivano (trasparenza, registrazione, valutazione…)' }),
-  field(['etica', 'rischi'], { label: 'Rischi residui', ph: 'Cosa resta rischioso anche dopo le correzioni, e chi se ne fa carico' }),
-  sub('Bilancio di sobrietà'),
+  field(['etica', 'fasciaMotivo'], { label: 'Perché questa fascia', ph: 'Quale uso, quali persone, quali obblighi ne derivano; cosa la farebbe cambiare' }),
+  sub('Sostenibilità', 'si poteva fare con meno?'),
   h('div', { class: 'grid2' }, fieldsOf(['etica', 'bilancio'], FIELDS.bilancio)));
 }
 
 // ---------------------------------------------------------------------------
-// Capitolo 12 · Competenze e lezioni
+// Competenze: prima e dopo
 // ---------------------------------------------------------------------------
 
 function competenze() {
   return frame('competenze', [
-    'Per ogni competenza: a che livello eravate venerdì mattina, a che livello siete ora.',
-    'Indicate dove l\'avete esercitata e una prova concreta (un capitolo, un test, una versione del prompt).',
-    'Chiudete con tre lezioni, una raccomandazione per un formatore e cosa <b>non</b> automatizzereste.',
+    "Per ogni competenza: dove eravate <b>prima del corso</b> e dove siete <b>ora</b>. Siate sinceri: un livello che non sale è un'informazione, non un voto.",
+    'In una riga, cosa è cambiato davvero, con un esempio dal vostro progetto.',
+    'Poi il racconto: cosa pensavate prima, cosa sapete ora, dove avete faticato, tre lezioni e cosa non automatizzereste.',
+    'È la parte più personale del pitch: diventa la slide «Cosa è cambiato in noi».',
   ],
   h('div', { class: 'table-wrap' }, h('table', { class: 'grid-table comp' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Competenza'), h('th', {}, 'Venerdì'), h('th', {}, 'Sabato'), h('th', {}, 'Dove'), h('th', {}, 'Prova'))),
+    h('thead', {}, h('tr', {}, h('th', {}, 'Competenza'), h('th', {}, 'Prima del corso'), h('th', {}, 'Ora'), h('th', {}, 'Cosa è cambiato, con un esempio'))),
     h('tbody', {}, COMPETENZE.map((c) => {
       const base = ['competenze', c.key];
       return h('tr', {},
         h('th', { scope: 'row' }, c.label),
-        h('td', { 'data-label': 'Venerdì' }, select([...base, 'prima'], LIVELLI_COMP, { empty: '—' })),
-        h('td', { 'data-label': 'Sabato' }, select([...base, 'livello'], LIVELLI_COMP, { empty: '—' })),
-        h('td', { 'data-label': 'Dove' }, field([...base, 'dove'], { ph: 'Es. Cap. 5, Cap. 8', rows: 1 })),
-        h('td', { 'data-label': 'Prova' }, field([...base, 'prova'], { ph: 'Es. versione 3 del prompt del Risponditore', rows: 1 })));
+        h('td', { 'data-label': 'Prima del corso' }, select([...base, 'prima'], LIVELLI_COMP, { empty: '—' })),
+        h('td', { 'data-label': 'Ora' }, select([...base, 'livello'], LIVELLI_COMP, { empty: '—' })),
+        h('td', { 'data-label': 'Cosa è cambiato' }, field([...base, 'cambiato'], { ph: 'Es. prima scrivevamo prompt di una riga; ora li versioniamo dopo ogni prova', rows: 1 })));
     })))),
-  sub('Lezioni'),
-  fieldsOf(['competenze'], FIELDS.competenzeFinali, { rows: 3 }));
+  sub('Prima e dopo', 'il racconto sincero'),
+  h('div', { class: 'grid2' }, fieldsOf(['competenze'], FIELDS.primaDopo.slice(0, 2), { rows: 3 })),
+  fieldsOf(['competenze'], FIELDS.primaDopo.slice(2), { rows: 3 }));
 }
 
 export const RENDERERS = { scenario, personas, stories, mockup, agents, prompt, workflow, prototipo, tests, analisi, etica, competenze };

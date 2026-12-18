@@ -10,7 +10,7 @@
 
 import {
   FIELDS, PERSONA_TIPI, MODELLI, PATTERNS, TEST_TIPI, ESITI, OUTPUTS, CRITERI,
-  FASCE, SUPERVISIONE, DOMANDE_ETICA, COMPETENZE, LIVELLI_COMP, PROTO_MODALITA, NASCOSTI, items, filled, reusers,
+  FASCE, SUPERVISIONE, COMPETENZE, LIVELLI_COMP, PROTO_MODALITA, NASCOSTI, items, filled, reusers,
 } from '../public/js/model.js';
 import { workflowsOf, graphCheck, buildCatalog, readingOrder, isExternal } from '../public/js/grafo-core.js';
 import { protoModel, protoFileName } from '../public/js/prototipo.js';
@@ -26,7 +26,7 @@ export const SEZIONI = [
   { key: 'squadra', titolo: 'La squadra di agenti e il workflow', da: 'Agenti, prompt e versioni, workflow' },
   { key: 'prova', titolo: 'Il prototipo alla prova', da: NASCOSTI.has('tests') ? 'Prototipo' : 'Prototipo, test' },
   { key: 'valutazione', titolo: 'Valutazione critica, etica e sostenibilità', da: NASCOSTI.has('analisi') ? 'Etica e sostenibilità' : 'Analisi critica, etica e sostenibilità' },
-  { key: 'imparato', titolo: 'Cosa abbiamo imparato', da: 'Competenze e lezioni' },
+  { key: 'imparato', titolo: 'Cosa abbiamo imparato', da: 'Competenze: prima e dopo' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -278,18 +278,16 @@ export function capitolo(group, { groups = [group], inBook = false, slug = 'tf' 
       testo: [t(an.consiglioDomanda) ? `«${t(an.consiglioDomanda).replace(/^[«"]|[»"]$/g, '')}»` : '', t(an.consiglio) ? `La nostra risposta: ${frase(an.consiglio)}` : '', t(an.cambiato) ? `Cosa abbiamo cambiato: ${frase(an.cambiato)}` : ''].filter(Boolean).join('\n') });
   }
   const e = d.etica || {};
-  const etica = DOMANDE_ETICA.map((q, i) => ({ q, r: e[`q${i + 1}`] || {} })).filter(({ r }) => t(r.previsto) || t(r.osservato) || t(r.cambiamo));
-  if (etica.length) add('valutazione', { t: 'titoletto', testo: 'Le domande etiche, prima e dopo' },
-    P('Le stesse dieci domande sono state poste due volte: il primo giorno, prima di costruire (cosa prevedevamo), e il secondo, dopo i test (cosa abbiamo osservato). La terza colonna dice cosa è cambiato nel progetto.'),
-    { t: 'tabella', colonne: [{ h: 'Domanda', w: 1.5 }, { h: 'Previsto', w: 1.4 }, { h: 'Osservato', w: 1.4 }, { h: 'Cosa cambiamo', w: 1.5 }], righe: etica.map(({ q, r }) => [q, t(r.previsto), t(r.osservato), t(r.cambiamo)]) });
+  if (t(e.persone)) add('valutazione', { t: 'titoletto', testo: 'Chi proteggiamo' }, P(e.persone));
+  if (t(e.errore)) add('valutazione', { t: 'box', tono: 'rotto', titolo: 'Quando il sistema sbaglia', testo: t(e.errore) });
   if (e.fascia || t(e.fasciaMotivo) || e.supervisione) {
     add('valutazione', { t: 'box', tono: 'info', titolo: `AI Act: ${FASCE[e.fascia] || 'fascia da definire'}`,
       testo: [t(e.fasciaMotivo), SUPERVISIONE[e.supervisione] ? `Supervisione umana: ${SUPERVISIONE[e.supervisione]}.` : ''].filter(Boolean).join('\n') });
   }
-  if (t(e.rischi)) add('valutazione', P(`**I rischi che restano.** ${frase(e.rischi)}`));
+  if (t(e.rischi)) add('valutazione', P(`**Il rischio che resta.** ${frase(e.rischi)}`));
   const bil = FIELDS.bilancio.filter((f) => t(e.bilancio?.[f.key]));
   if (bil.length) add('valutazione', { t: 'titoletto', testo: 'Il bilancio di sobrietà' },
-    P('Un agente in più non è gratis: ogni chiamata a un modello costa tempo, denaro ed energia. Il gruppo ha fatto i conti:'),
+    P('Un agente in più non è gratis: ogni chiamata a un modello costa tempo, denaro ed energia. Il gruppo si è chiesto se si poteva fare con meno:'),
     { t: 'tabella', colonne: [{ h: 'Voce', w: 1 }, { h: 'Il nostro bilancio', w: 3.4 }], righe: bil.map((f) => [f.label, t(e.bilancio[f.key])]) });
   if (!S.valutazione.length) add('valutazione', P('La valutazione critica non è ancora stata scritta.'));
 
@@ -297,19 +295,24 @@ export function capitolo(group, { groups = [group], inBook = false, slug = 'tf' 
   // 6 · Cosa abbiamo imparato
   // =========================================================================
   const co = d.competenze || {};
-  const comp = COMPETENZE.map((k) => ({ k, r: co[k.key] || {} })).filter(({ r }) => r.prima || r.livello || t(r.dove));
+  const comp = COMPETENZE.map((k) => ({ k, r: co[k.key] || {} })).filter(({ r }) => r.prima || r.livello || t(r.cambiato) || t(r.prova));
   if (comp.length) {
-    const cresciute = comp.filter(({ r }) => r.prima && r.livello && Object.keys(LIVELLI_COMP).indexOf(r.livello) > Object.keys(LIVELLI_COMP).indexOf(r.prima));
-    add('imparato', P(`Il gruppo ha valutato le proprie competenze all'inizio e alla fine dei due giorni${cresciute.length ? `: ${numero(cresciute.length, 'competenza è cresciuta', 'competenze sono cresciute')} di almeno un livello` : ''}. Ogni livello è legato a un punto del lavoro che lo dimostra.`),
-      { t: 'tabella', colonne: [{ h: 'Competenza', w: 1.1 }, { h: 'Prima → dopo', w: 1.2 }, { h: 'Dove si vede', w: 2 }, { h: 'La prova', w: 2 }],
-        righe: comp.map(({ k, r }) => [k.label, `${LIVELLI_COMP[r.prima] || '—'} → ${LIVELLI_COMP[r.livello] || '—'}`, t(r.dove), t(r.prova)]) });
+    const ordine = Object.keys(LIVELLI_COMP);
+    const cresciute = comp.filter(({ r }) => r.prima && r.livello && ordine.indexOf(r.livello) > ordine.indexOf(r.prima));
+    const ferme = comp.filter(({ r }) => r.prima && r.livello && r.livello === r.prima);
+    add('imparato', P(`Il gruppo ha guardato le proprie competenze prima del corso e alla fine${cresciute.length ? `: ${numero(cresciute.length, 'competenza è cresciuta', 'competenze sono cresciute')} di almeno un livello` : ''}${ferme.length ? `, ${numero(ferme.length, 'è rimasta', 'sono rimaste')} dov'era${ferme.length === 1 ? '' : 'no'}, e lo dice` : ''}. Accanto a ogni livello, cosa è cambiato davvero.`),
+      { t: 'tabella', colonne: [{ h: 'Competenza', w: 1.1 }, { h: 'Prima → ora', w: 1.2 }, { h: 'Cosa è cambiato', w: 4 }],
+        righe: comp.map(({ k, r }) => [k.label, `${LIVELLI_COMP[r.prima] || '—'} → ${LIVELLI_COMP[r.livello] || '—'}`, t(r.cambiato) || t(r.prova)]) });
   }
+  if (t(co.primaPensavo) || t(co.oraSappiamo)) {
+    add('imparato', { t: 'titoletto', testo: 'Prima e dopo' },
+      { t: 'tabella', colonne: [{ h: 'Prima del corso pensavamo che…', w: 1 }, { h: 'Ora sappiamo che…', w: 1 }], righe: [[t(co.primaPensavo), t(co.oraSappiamo)]] });
+  }
+  if (t(co.fatica)) add('imparato', { t: 'box', tono: 'nota', titolo: 'Dove abbiamo faticato', testo: t(co.fatica) });
   const lezioni = passiDi(co.lezioni);
   if (lezioni.length) add('imparato', { t: 'titoletto', testo: 'Tre lezioni' }, { t: 'elenco', numerato: true, items: lezioni });
   else if (t(co.lezioni)) add('imparato', { t: 'titoletto', testo: 'Le lezioni' }, P(co.lezioni));
-  if (t(co.raccomandazione)) add('imparato', { t: 'box', tono: 'info', titolo: 'Il consiglio a chi rifà il percorso', testo: t(co.raccomandazione) });
   if (t(co.nonauto)) add('imparato', P(`**Cosa non automatizzeremmo.** ${frase(co.nonauto)}`));
-  if (t(co.usoai)) add('imparato', P(`**Dove abbiamo usato un assistente AI.** ${frase(co.usoai)}`));
   if (t(d.pitch?.messaggio)) add('imparato', { t: 'citazione', testo: t(d.pitch.messaggio), chi: `Il messaggio del pitch di ${group.name}` });
   if (!S.imparato.length) add('imparato', P('Le lezioni non sono ancora state scritte.'));
 

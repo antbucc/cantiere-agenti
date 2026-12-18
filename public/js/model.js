@@ -117,7 +117,7 @@ const TUTTI_I_CAPITOLI = [
   { key: 'tests', titolo: 'Test', giorno: 'sabato', tempo: '40 minuti', nascosto: true },
   { key: 'analisi', titolo: 'Analisi critica', giorno: 'sabato', tempo: '30 minuti', nascosto: true },
   { key: 'etica', titolo: 'Etica e sostenibilità', giorno: 'sabato', tempo: '30 minuti' },
-  { key: 'competenze', titolo: 'Competenze e lezioni', giorno: 'sabato', tempo: '20 minuti' },
+  { key: 'competenze', titolo: 'Competenze: prima e dopo', giorno: 'sabato', tempo: '25 minuti' },
 ];
 
 /** Le chiavi dei capitoli nascosti per ora. */
@@ -230,7 +230,7 @@ const MOCKUP_KEYS = ['prima', 'durante', 'dopo', 'ai', 'socratico', 'approva', '
 const AGENT_KEYS = ['nome', 'ruolo', 'obiettivo', 'precond', 'effetti', 'regole', 'strumenti', 'umano', 'modello'];
 const TEST_KEYS = ['input', 'atteso', 'ottenuto', 'esito'];
 const ANALISI_OUT_KEYS = ['caso', ...CRITERI.map((c) => c.key)];
-const COMP_KEYS = ['prima', 'livello', 'dove', 'prova'];
+const COMP_KEYS = ['prima', 'livello', 'cambiato'];
 
 /** Il workflow scelto per il prototipo (o il primo). */
 export function protoWorkflow(doc) {
@@ -365,15 +365,13 @@ const SCORERS = {
   etica(doc) {
     const e = doc.etica || {};
     const w = [];
-    const qs = DOMANDE_ETICA.map((_, i) => ratio(e['q' + (i + 1)], ['previsto', 'osservato', 'cambiamo']));
-    const incomplete = qs.filter((r) => r < 1).length;
-    if (incomplete) w.push(`${incomplete} domande della checklist ancora incomplete.`);
+    const etica = ratio(e, FIELDS.etica.map((f) => f.key));
+    if (etica < 1) w.push('Etica: chi proteggete, cosa succede quando sbaglia e il rischio che resta.');
     if (!filled(e.fascia)) w.push("Manca la fascia dell'AI Act.");
     if (!filled(e.supervisione)) w.push('Manca il livello di supervisione.');
-    return {
-      checks: [avg(qs), ratio(e, ['fascia', 'fasciaMotivo', 'supervisione', 'rischi']), ratio(e.bilancio, ['chiamate', 'taglie', 'eliminato', 'proiezione', 'compiti'])],
-      warnings: w,
-    };
+    const sost = ratio(e.bilancio, FIELDS.bilancio.map((f) => f.key));
+    if (sost < 1) w.push('Sostenibilità: completate il bilancio (si poteva fare con meno?).');
+    return { checks: [etica, ratio(e, ['fascia', 'fasciaMotivo', 'supervisione']), sost], warnings: w };
   },
   competenze(doc) {
     const c = doc.competenze || {};
@@ -381,8 +379,8 @@ const SCORERS = {
     const rows = COMPETENZE.map((k) => ratio(c[k.key], COMP_KEYS));
     const incomplete = rows.filter((r) => r < 1).length;
     if (incomplete) w.push(`${incomplete} competenze ancora da valutare.`);
-    const finali = ratio(c, ['lezioni', 'raccomandazione', 'nonauto', 'usoai']);
-    if (finali < 1) w.push('Mancano lezioni, raccomandazione, cosa non automatizzare o uso dell\'AI.');
+    const finali = ratio(c, FIELDS.primaDopo.map((f) => f.key));
+    if (finali < 1) w.push('Mancano il prima e dopo, la fatica, le lezioni o cosa non automatizzereste.');
     return { checks: [avg(rows), finali], warnings: w };
   },
 };
@@ -470,18 +468,26 @@ export const FIELDS = {
     { key: 'limiti', label: 'Cosa non funziona o manca', ph: 'Dove si è bloccato, dove un agente ha sbagliato o inventato, cosa avete dovuto fare a mano' },
     { key: 'prossimo', label: 'Per farlo diventare vero', ph: 'Cosa servirebbe: dati e documenti veri, collegamenti ad altri sistemi, interfaccia, chi deve approvarlo' },
   ],
-  bilancio: [
-    { key: 'chiamate', label: 'Chiamate per caso', ph: 'Quante chiamate al modello per un caso tipico' },
-    { key: 'taglie', label: 'Taglie dei modelli', ph: 'Quali modelli e perché proprio quella taglia' },
-    { key: 'eliminato', label: 'Cosa abbiamo eliminato', ph: 'Agenti, passi o chiamate tolti per sobrietà' },
-    { key: 'proiezione', label: 'Proiezione', ph: 'Volume annuo × chiamate: ordine di grandezza del costo ed energia' },
-    { key: 'compiti', label: 'Compiti umani toccati', ph: 'Quali compiti cambiano, spariscono o nascono' },
+  /** Etica, in tre domande (le dieci della checklist restano come traccia per ragionare). */
+  etica: [
+    { key: 'persone', label: 'Chi può essere danneggiato, e come lo proteggiamo', ph: 'Le persone toccate (anche chi non usa il sistema), i dati personali o riservati, chi potrebbe essere trattato peggio: cosa avete fatto per loro' },
+    { key: 'errore', label: 'Quando il sistema sbaglia', ph: 'Un errore possibile (o successo nella prova), chi se ne accorge, in quanto tempo, e cosa succede dopo' },
+    { key: 'rischi', label: 'Il rischio che resta', ph: 'Cosa resta rischioso anche dopo le correzioni, e chi se ne fa carico' },
   ],
-  competenzeFinali: [
+  /** Sostenibilità: si poteva fare con meno? */
+  bilancio: [
+    { key: 'chiamate', label: 'Chiamate e modelli per un caso', ph: 'Quante chiamate al modello per un caso tipico, e di che taglia (perché proprio quella)' },
+    { key: 'eliminato', label: 'Cosa abbiamo tolto', ph: 'Agenti, passi o chiamate eliminati per sobrietà, e cosa ci avete guadagnato' },
+    { key: 'proiezione', label: 'Sul volume vero', ph: 'Volume (al mese o all\'anno) × chiamate: ordine di grandezza di costo ed energia, confrontato con le ore risparmiate' },
+    { key: 'compiti', label: 'Il lavoro delle persone', ph: 'Quali compiti cambiano, spariscono o nascono' },
+  ],
+  /** Le competenze: il racconto sincero del prima e del dopo. */
+  primaDopo: [
+    { key: 'primaPensavo', label: 'Prima del corso pensavamo che…', ph: "Cosa ci aspettavamo dall'AI e dagli agenti all'inizio, anche le idee sbagliate o ingenue" },
+    { key: 'oraSappiamo', label: 'Ora sappiamo che…', ph: 'Cosa pensiamo adesso, dopo averlo costruito con le nostre mani' },
+    { key: 'fatica', label: 'Dove abbiamo faticato', ph: 'Con sincerità: cosa non abbiamo capito subito, dove abbiamo sbagliato, cosa ancora non ci è chiaro' },
     { key: 'lezioni', label: 'Tre lezioni', ph: '1. …\n2. …\n3. …' },
-    { key: 'raccomandazione', label: 'Raccomandazione per un formatore', ph: 'Cosa consigliereste a chi rifà questo percorso con un altro gruppo' },
-    { key: 'nonauto', label: 'Cosa non automatizzeremmo', ph: 'Il compito che, dopo due giorni, lascereste a una persona — e perché' },
-    { key: 'usoai', label: 'Dove abbiamo usato un assistente AI', ph: 'In quali capitoli, per cosa, cosa avete corretto' },
+    { key: 'nonauto', label: 'Cosa non automatizzeremmo', ph: 'Il compito che, dopo questo percorso, lascereste a una persona, e perché' },
   ],
 };
 

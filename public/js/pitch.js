@@ -163,7 +163,7 @@ export function pitchPage() {
       })),
     h('aside', { class: 'todo' }, h('h2', {}, 'Cosa fare'), h('ol', {}, [
       'Il pitch racconta <b>la storia dietro il progetto</b>, non tutto il libro: una persona con un problema, la vostra idea, il prototipo che lavora, il punto in cui si è rotto e cosa avete cambiato.',
-      'Seguite l\'<b>arco in sette momenti</b>. Per ognuno trovate una domanda guida, tre consigli e gli spunti già scritti nei vostri capitoli: sceglietene uno e ditelo con parole vostre.',
+      'Seguite l\'<b>arco in otto momenti</b>: un prima e un dopo, del progetto e vostro. Per ognuno trovate una domanda guida, tre consigli e gli spunti già scritti nei vostri capitoli: sceglietene uno e ditelo con parole vostre.',
       'Scrivete <b>cosa dite</b> come lo direste ad alta voce. La durata si stima da sola: se la barra diventa rossa, tagliate.',
       'Preparate la <b>demo con il piano B</b>, il <b>momento della platea</b> e tre <b>domande difficili</b>. Poi fate la prova generale davanti a un altro gruppo, con il cronometro.',
       'Portate tutto sul palco: <b>le slide</b> (un file che si apre con un doppio clic; N mostra le note, T azzera il cronometro) e <b>il copione</b>.',
@@ -185,7 +185,7 @@ export function pitchPage() {
         return h('p', { class: 'small ' + (n > MAX_PAROLE_MESSAGGIO ? 'pitch-warn' : 'muted') }, `Il messaggio ha ${n} parole${n > MAX_PAROLE_MESSAGGIO ? `: troppe, al massimo ${MAX_PAROLE_MESSAGGIO}` : ''}.`);
       }),
 
-      sub('2 · L\'arco del pitch', 'sette momenti, nell\'ordine in cui li dite'),
+      sub('2 · L\'arco del pitch', 'otto momenti, nell\'ordine in cui li dite'),
       h('div', { class: 'pitch-arc' }, timingBar(), PITCH_BEATS.map((b, i) => beatCard(b, i, materials))),
 
       sub('3 · Coinvolgere la platea'),

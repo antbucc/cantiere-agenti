@@ -77,7 +77,7 @@ test('percorso guidato e completamento dicono la stessa cosa, e ogni campo ha un
       for (const st of steps) if (st.kind === 'campo') assert.ok(fieldGuide(st.path), `scheda mancante: ${st.path}`);
     }
   }
-  assert.match(fieldGuide('etica.q7.osservato').domanda, /AI Act/);
+  assert.match(fieldGuide('competenze.c3.cambiato').buona, /prima e un dopo/);
 });
 
 test('quoteGuard toglie le frasi lunghe sul LORO caso, lascia gli esempi su altri casi e il loro testo', () => {

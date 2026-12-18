@@ -255,9 +255,9 @@ Le sei sezioni di ogni capitolo:
 1. **Il problema e le persone**: lo scenario, che cosa non funziona oggi, chi è coinvolto, l'obiettivo, i confini (dati, etica, sostenibilità), le schede delle personas e le storie d'uso in tabella.
 2. **L'esperienza che volevamo**: il mockup prima, durante e dopo, in tre riquadri, e le domande di progetto.
 3. **La squadra di agenti e il workflow**: la tabella degli agenti, le regole e i passaggi di mano, come sono cambiati i prompt. Poi il diagramma del workflow (TikZ nel PDF, Mermaid nel Markdown), passo per passo, con le scelte di progetto.
-4. **Il prototipo alla prova**: cosa ha funzionato e cosa no, il registro di un'esecuzione, le barre dei test e la tabella dei casi.
-5. **Valutazione critica, etica e sostenibilità**: le domande etiche, prima e dopo, e il bilancio di sobrietà.
-6. **Cosa abbiamo imparato**: le competenze e le tre lezioni.
+4. **Il prototipo alla prova**: cosa ha funzionato e cosa no, il registro di un'esecuzione (e i test, quando il loro capitolo è visibile).
+5. **Valutazione critica, etica e sostenibilità**: chi proteggiamo, cosa succede quando il sistema sbaglia, la fascia dell'AI Act, il rischio che resta e il bilancio di sobrietà.
+6. **Cosa abbiamo imparato**: le competenze prima del corso e ora, con cosa è cambiato; il prima e dopo sincero («pensavamo che… / ora sappiamo che…»), dove abbiamo faticato, tre lezioni.
 
 Il testo di raccordo è generato dai dati (`server/narrativa.js`), senza LLM; i contenuti sono quelli scritti dal gruppo.
 PDF, LaTeX e Markdown raccontano la stessa cosa. L'export della **singola Task Force** è un capitolo autonomo, con
@@ -456,17 +456,18 @@ una platea per coinvolgerla. Si apre dal menu, sotto la Verifica finale (**★ I
 e non conta nel completamento né nei punti di tappa; ha il suo indicatore nel menu e nella Verifica finale.
 
 **Le linee guida.** Prima la preparazione: titolo, platea, durata (3, 5 o 7 minuti) e **un messaggio da ricordare**
-(al massimo 15 parole). Poi l'**arco in sette momenti**, ognuno con una domanda guida, tre consigli e la sua quota di tempo:
+(al massimo 15 parole). Poi l'**arco in otto momenti**: un prima e un dopo, del progetto e del gruppo. Ognuno ha una domanda guida, tre consigli e la sua quota di tempo:
 
 | Momento | Quota | Da dove prendere il materiale |
 | --- | --- | --- |
 | 1 · L'aggancio: una persona, una scena, un numero | 7% | Cap. 1–2 (frase tipica, giornata, problema) |
-| 2 · Il problema: perché conta, per chi, quanto costa | 13% | Cap. 1 (problema, processo, stakeholder), persona toccata |
-| 3 · L'idea: la squadra di agenti | 20% | Cap. 5–7 (agenti, persone nel ciclo, ultima parola) |
-| 4 · La demo, con il caso preparato e il piano B | 23% | Cap. 8–9 (cosa ha funzionato, casi tipici, registro) |
-| 5 · La svolta: dove si è rotto e cosa avete cambiato | 17% | Cap. 6, 9, 10 (test falliti, versioni del prompt, Consiglio) |
-| 6 · Cosa resta umano: limiti, rischi, controllo | 10% | Cap. 1, 11 (non-AI, fascia AI Act, supervisione, rischi) |
-| 7 · Impatto e richiesta, tornando all'aggancio | 10% | Cap. 1, 8, 12 (obiettivo, «per farlo diventare vero», lezioni) |
+| 2 · Il problema (il prima): perché conta, per chi, quanto costa | 12% | Cap. 1 (problema, processo, stakeholder), persona toccata |
+| 3 · L'idea: la squadra di agenti | 17% | Cap. 5–7 (agenti, persone nel ciclo, ultima parola) |
+| 4 · La demo (il dopo), con il caso preparato e il piano B | 20% | Cap. 8 (cosa ha funzionato, registro) |
+| 5 · La svolta: dove si è rotto e cosa avete cambiato | 14% | Cap. 6, 8 (versioni del prompt, prove del prototipo) |
+| 6 · Cosa resta umano: etica, sostenibilità, controllo | 12% | Cap. 1, 9 (non-AI, chi proteggiamo, errori, fascia AI Act, si poteva fare con meno?) |
+| 7 · Cosa è cambiato in noi: il prima e dopo del gruppo | 10% | Cap. 10 (competenze prima e ora, pensavamo/sappiamo, fatica) |
+| 8 · Impatto e richiesta, tornando all'aggancio | 8% | Cap. 1, 8, 10 (obiettivo, «per farlo diventare vero», lezioni) |
 
 Per ogni momento il gruppo scrive **cosa dice**, **cosa si vede** (facoltativo), **chi parla** e, se vuole, il link a
 un'**immagine** (una foto del mockup, del luogo, della squadra). Gli spunti dei capitoli
@@ -487,7 +488,7 @@ la sua frase, il problema e l'obiettivo dal Capitolo 1. Propone poi i **casi pro
 
 **Sul palco:**
 - **▶ Prova con le slide** / **⬇ Scarica le slide con il prototipo**: un solo file `pitch-<task-force>.html`, che si apre
-  con un doppio clic anche senza internet. Una slide per momento, più apertura e chiusura, nello **stile di [AIM-PRO](https://aim-pro.eu/)**: il
+  con un doppio clic anche senza internet. **Da 12 a 15 slide**, che raccontano il prima e il dopo, nello **stile di [AIM-PRO](https://aim-pro.eu/)**: il
   logo del progetto, il font Inter, il bianco e l'ardesia con il blu e le etichette a pillola del sito, il viola e il menta
   del logo; copertina e chiusura sul blu notte con la rete di punti luminosi. Ogni momento ha la sua impaginazione, con le immagini costruite dai
   dati del libro:
@@ -498,8 +499,17 @@ la sua frase, il problema e l'obiettivo dal Capitolo 1. Propone poi i **casi pro
   - **demo**: il caso in fumetti e il grafo del workflow;
   - **svolta**: il test fallito come «ci aspettavamo → è successo → abbiamo cambiato»;
   - **cosa resta umano**: le persone nel ciclo e la fascia dell'AI Act;
+  - **cosa è cambiato in noi**: «prima pensavamo che… / ora sappiamo che…» e le competenze C1–C6, prima e ora, a pallini;
   - **chiusura**: i numeri dell'impatto (`Da 3 giorni a 24 ore` diventa «24 ore, invece di 3 giorni») e il messaggio.
 
+  Alcuni momenti hanno una seconda slide, costruita da sola dai capitoli (con le note per chi parla già scritte):
+  - dopo il problema, **Prima: com'è oggi**, i passi del processo di oggi e la giornata della persona;
+  - dopo la demo, **Dopo: la stessa scena, con il sistema**, il processo di prima accanto ai passi del workflow, e l'obiettivo;
+  - dopo cosa resta umano, **Chi proteggiamo** (etica: persone, errori, controllo umano) e **Si poteva fare con meno?**
+    (sostenibilità), se il Capitolo 9 è compilato;
+  - dopo cosa è cambiato in noi, **Tre lezioni**, con dove avete faticato e cosa non automatizzereste.
+
+  Il tempo di un momento si divide tra le sue slide.
   Se un momento ha un'immagine, la slide la usa al posto di quella costruita. Durata: 3, 5, 7 o 10 minuti.
   Frecce o clic per andare avanti,
   **N** per le note di chi parla (testo, chi parla, tempo del momento), **T** per azzerare il cronometro, **F** per lo
@@ -538,7 +548,7 @@ finché il campo è vuoto il capitolo non arriva al 100%. Il gruppo d'origine ve
 | --- | --- | --- |
 | **Esempio · Orientamento**, «Lo sportello che fa domande» (Formazione e scuola) | **Completo**: tutte le tappe al 100% | Sportello informazioni e orientamento di un centro di formazione. Workflow *combinazione* (router + produttore e critico) con due passi umani (*approva*, *decide*); un agente socratico (l'Orientatore); un agente **riusato** dallo Smistatore dell'Onboarding, con cosa è stato adattato; prompt con 1–3 versioni legate ai test; 12 test (9 passati, 2 parziali, 1 fallito, tutti poi corretti); fascia AI Act discussa al confine con l'alto rischio; persona «toccata ma non utente» nata da una bozza AI riscritta |
 | **Esempio · Segnalazioni**, «Il quartiere che segnala» (Amministrazione e servizi) | **Completo dalla A alla Z**: tutte le tappe e il pitch al 100% | **Il più chiaro da mostrare**: le segnalazioni dei cittadini al Comune (buche, lampioni, rifiuti, verde), un caso che tutti conoscono. **Cinque agenti** con un solo ruolo ciascuno: Smistatore (router), Completatore **socratico** (chiede il luogo invece di indovinarlo), Cercaduplicati, Redattore (produttore) e Revisore (critico, **copiato e adattato** dal Critico dell'Orientamento). **Workflow «Segnalazioni dei cittadini»**: router all'ingresso (pericolo / manca il luogo / completa), produttore e critico con **freccia di ritorno**, due persone nel ciclo (il reperibile *decide* sui pericoli, l'operatore URP *approva* ogni risposta). **Workflow «Report del lunedì»**: pipeline con un agente preso **dal catalogo** dell'Onboarding. Ogni prompt ha le sue versioni, legate al test che le ha fatte nascere; 12 test (8 passati, 3 parziali, 1 fallito: il ramo sopra la fermata classificato «non urgente»); registro vero del prototipo eseguito in simulazione; pitch di 5 minuti costruito attorno a quel fallimento |
-| **Esempio · Onboarding**, «Il primo mese senza panico» (Amministrazione e servizi) | **A metà**: 3 test, checklist etica parziale | Come appaiono avvisi, lacune e la Verifica finale di un lavoro in corso |
+| **Esempio · Onboarding**, «Il primo mese senza panico» (Amministrazione e servizi) | **A metà**: etica e competenze parziali | Come appaiono avvisi, lacune e la Verifica finale di un lavoro in corso |
 
 Suggerimento per la lezione: mostrate prima **le Segnalazioni** dalla **Verifica finale** e dall'export **PDF** («ecco dove
 arriverete»). Poi aprite il Capitolo 7, dove il grafo mostra tutti i pattern in un colpo solo, e provate il prototipo nel Capitolo 8 con i casi pronti.

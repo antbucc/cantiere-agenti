@@ -8,7 +8,7 @@
 // - guideSteps(): il percorso guidato, cioè cosa manca in un capitolo, nell'ordine giusto.
 
 import {
-  FIELDS, CRITERI, OUTPUTS, DOMANDE_ETICA, COMPETENZE, TEST_QUOTE, TEST_TIPI,
+  FIELDS, CRITERI, OUTPUTS, COMPETENZE, TEST_QUOTE, TEST_TIPI,
   items, filled, protoWorkflow, agentsInWorkflow,
 } from './model.js';
 import { workflowsOf, graphOf, graphCheck, unusedAgents, nodeLabel } from './grafo-core.js';
@@ -112,26 +112,24 @@ export const FIELD_GUIDE = {
   'analisi.consiglioDomanda': { cosa: 'La domanda che vi ha fatto il Consiglio.', buona: 'Parola per parola.' },
   'analisi.consiglio': { cosa: 'Cosa avete risposto al Consiglio.', buona: 'Una risposta onesta, anche «non ci avevamo pensato».' },
   'analisi.cambiato': { cosa: 'Cosa avete cambiato dopo il Consiglio.', buona: 'Una modifica concreta, o perché avete deciso di non cambiare.' },
-  'etica.q.previsto': { cosa: 'Cosa avevate previsto venerdì per questa domanda.', buona: 'La vostra risposta prima di costruire e testare.' },
-  'etica.q.osservato': { cosa: 'Cosa avete osservato sabato.', buona: 'Un fatto dai test o dal Consiglio, non un\'opinione.' },
-  'etica.q.cambiamo': { cosa: 'Cosa cambiate.', buona: 'Una modifica concreta al sistema, al processo o all\'obiettivo.' },
+  'etica.persone': { cosa: 'Chi può essere danneggiato dal sistema, e come lo proteggete.', buona: "Nomina le persone toccate (anche chi non usa il sistema), i dati delicati e chi potrebbe essere trattato peggio, con una misura concreta per ciascuno." },
+  'etica.errore': { cosa: 'Cosa succede quando il sistema sbaglia.', buona: "Un errore preciso (meglio se visto nella prova), chi se ne accorge, in quanto tempo e cosa si fa dopo." },
+  'etica.rischi': { cosa: 'Il rischio che resta.', buona: 'Un rischio che non avete eliminato, detto con onestà, e chi se ne fa carico.' },
   'etica.fascia': { cosa: "La fascia di rischio dell'AI Act.", buona: 'Minimo, limitato (obblighi di trasparenza), alto o inaccettabile, in base a cosa fa il sistema e su chi.' },
   'etica.fasciaMotivo': { cosa: 'Perché questa fascia.', buona: "L'uso, le persone coinvolte e gli obblighi che ne derivano; cosa la farebbe cambiare." },
   'etica.supervisione': { cosa: 'Quanto controllo umano c\'è.', buona: 'Nel ciclo (approva ogni output), sul ciclo (monitora e può fermare), fuori dal ciclo (verifica a posteriori).' },
-  'etica.rischi': { cosa: 'Cosa resta rischioso.', buona: 'I rischi che restano dopo le correzioni, e chi se ne fa carico.' },
-  'etica.bilancio.chiamate': { cosa: 'Le chiamate al modello per un caso tipico.', buona: 'Un numero preso dai test.' },
-  'etica.bilancio.taglie': { cosa: 'Le taglie dei modelli usati.', buona: 'Per ogni agente, perché quella taglia.' },
+  'etica.bilancio.chiamate': { cosa: 'Le chiamate al modello per un caso tipico, e la taglia dei modelli.', buona: 'Un numero preso dalla prova del prototipo e, per ogni agente, perché quella taglia.' },
   'etica.bilancio.eliminato': { cosa: 'Cosa avete tolto per sobrietà.', buona: 'Agenti, passi o chiamate tolti, e cosa ci avete guadagnato.' },
-  'etica.bilancio.proiezione': { cosa: 'Il costo sul volume reale.', buona: 'Volume × chiamate: un ordine di grandezza di costo ed energia.' },
-  'etica.bilancio.compiti': { cosa: 'I compiti umani toccati.', buona: 'Quali cambiano, spariscono o nascono.' },
-  'competenze.c.prima': { cosa: 'Il vostro livello venerdì mattina.', buona: 'Onesto: serve a vedere il cammino, non a dare un voto.' },
-  'competenze.c.livello': { cosa: 'Il vostro livello ora.', buona: 'Coerente con la prova che indicate.' },
-  'competenze.c.dove': { cosa: "Dove l'avete esercitata.", buona: 'I capitoli in cui si vede.' },
-  'competenze.c.prova': { cosa: 'Una prova concreta.', buona: 'Un test, una versione del prompt, una scelta del workflow: qualcosa che un lettore può controllare.' },
+  'etica.bilancio.proiezione': { cosa: 'Il costo sul volume reale.', buona: 'Volume × chiamate: un ordine di grandezza di costo ed energia, confrontato con le ore risparmiate.' },
+  'etica.bilancio.compiti': { cosa: 'Il lavoro delle persone.', buona: 'Quali compiti cambiano, spariscono o nascono, e per chi.' },
+  'competenze.c.prima': { cosa: 'Il vostro livello prima del corso.', buona: 'Sincero: serve a vedere il cammino, non a dare un voto.' },
+  'competenze.c.livello': { cosa: 'Il vostro livello ora.', buona: 'Coerente con quello che scrivete accanto: se non è salito, va bene dirlo.' },
+  'competenze.c.cambiato': { cosa: 'Cosa è cambiato, in una riga.', buona: 'Un prima e un dopo concreti, con un esempio dal progetto che un lettore può controllare.' },
+  'competenze.primaPensavo': { cosa: "Cosa pensavate dell'AI prima del corso.", buona: 'Le aspettative vere, anche ingenue o sbagliate: è il punto di partenza del racconto.' },
+  'competenze.oraSappiamo': { cosa: 'Cosa sapete adesso.', buona: "Una risposta che smentisce o corregge il «prima», legata a qualcosa che avete costruito o visto." },
+  'competenze.fatica': { cosa: 'Dove avete faticato.', buona: 'Un momento preciso in cui non avete capito o avete sbagliato, e cosa vi ha sbloccato. Nessuna vergogna: è la parte più credibile.' },
   'competenze.lezioni': { cosa: 'Tre lezioni.', buona: 'Tre cose che direste a un altro gruppo, ognuna legata a un episodio del vostro lavoro.' },
-  'competenze.raccomandazione': { cosa: 'Un consiglio per un formatore.', buona: 'Cosa cambiereste del percorso, concretamente.' },
   'competenze.nonauto': { cosa: 'Cosa non automatizzereste.', buona: 'Un compito preciso e il perché.' },
-  'competenze.usoai': { cosa: 'Dove avete usato un assistente AI.', buona: 'In quali capitoli, per cosa, e cosa avete corretto.' },
   // Il pitch (dopo il libro)
   'pitch.titolo': { cosa: 'Il titolo con cui presentate il pitch.', buona: 'Una promessa o una domanda che incuriosisce chi non conosce il caso; non il nome della tecnologia né quello della Task Force.' },
   'pitch.pubblico': { cosa: 'Chi vi ascolterà.', buona: 'Chi è in sala, cosa sa già di AI e cosa gli importa (tempo, soldi, persone, rischi): decide cosa raccontare e cosa lasciare nel libro.' },
@@ -143,6 +141,7 @@ export const FIELD_GUIDE = {
   'pitch.demo.dire': { cosa: 'Cosa dite mentre il prototipo lavora.', buona: 'Prima di premere dice alla platea cosa guardare; accompagna i passi senza leggerli; si ferma sul passo umano.' },
   'pitch.svolta.dire': { cosa: "L'episodio in cui qualcosa si è rotto e avete cambiato.", buona: 'Un solo episodio (un test fallito, una versione del prompt, la domanda del Consiglio), raccontato come una scena: cosa vi aspettavate, cosa è successo, cosa avete cambiato.' },
   'pitch.umano.dire': { cosa: 'I limiti dichiarati e il controllo umano.', buona: "Cosa resta a una persona e perché, la fascia dell'AI Act in una frase, almeno un rischio che resta, detto con onestà." },
+  'pitch.noi.dire': { cosa: 'Il prima e il dopo del vostro gruppo.', buona: "Cosa pensavate dell'AI prima del corso, cosa sapete ora, e un momento in cui avete faticato: sincero, in poche frasi, con un esempio dal progetto." },
   'pitch.chiusura.dire': { cosa: "L'ultima cosa che la platea sente.", buona: "L'impatto con la misura del Capitolo 1 (da X a Y), una richiesta concreta alla sala e un ritorno alla persona dell'aggancio." },
   'pitch.beat.slide': { cosa: 'Cosa vede la platea in questo momento.', buona: "Poche parole: una frase grande, un numero o un'immagine. Non il testo che dite: se la sala legge, non vi ascolta." },
   'pitch.beat.img': { cosa: "Un'immagine per questo momento, al posto di quella che le slide costruiscono dai dati del libro.", buona: "Una foto vera vale più di un'icona: il mockup disegnato, il luogo, la persona (con il suo permesso). Un link https che si apra anche il giorno del pitch." },
@@ -164,7 +163,6 @@ export function guideKey(path) {
   if (p[0] === 'workflows' && p.length === 3) return `workflow.${p[2]}`;
   if (p[0] === 'workflows' && (p[2] === 'nodes' || p[2] === 'edges') && p.length === 5) return `workflow.${p[2]}.${p[4]}`;
   if (p[0] === 'analisi' && /^out\d$/.test(p[1] || '')) return `analisi.out.${p[2]}`;
-  if (p[0] === 'etica' && /^q\d+$/.test(p[1] || '')) return `etica.q.${p[2]}`;
   if (p[0] === 'competenze' && /^c\d$/.test(p[1] || '')) return `competenze.c.${p[2]}`;
   if (p[0] === 'pitch' && BEAT_KEYS.includes(p[1]) && ['slide', 'chi', 'img'].includes(p[2])) return `pitch.beat.${p[2]}`;
   if (p[0] === 'pitch' && p[1] === 'domande' && p.length === 4) return `pitch.domande.${p[3]}`;
@@ -173,10 +171,7 @@ export function guideKey(path) {
 
 /** La scheda di un campo, con la domanda della checklist quando serve. */
 export function fieldGuide(path) {
-  const g = FIELD_GUIDE[guideKey(path)];
-  if (!g) return null;
-  const m = String(path).match(/^etica\.q(\d+)\./);
-  return m ? { ...g, domanda: DOMANDE_ETICA[Number(m[1]) - 1] } : g;
+  return FIELD_GUIDE[guideKey(path)] || null;
 }
 
 // ---------------------------------------------------------------------------
@@ -353,14 +348,14 @@ const STEPS = {
     S('analisi.consiglio', 'La vostra risposta al Consiglio'), S('analisi.cambiato', 'Cosa avete cambiato dopo il Consiglio'),
   ]),
   etica: (d) => missing(d, [
-    ...DOMANDE_ETICA.flatMap((_, i) => [S(`etica.q${i + 1}.previsto`, `Domanda ${i + 1} · Previsto (venerdì)`), S(`etica.q${i + 1}.osservato`, `Domanda ${i + 1} · Osservato (sabato)`), S(`etica.q${i + 1}.cambiamo`, `Domanda ${i + 1} · Cosa cambiamo`)]),
-    S('etica.fascia', "Fascia dell'AI Act", 'select'), S('etica.fasciaMotivo', 'Perché questa fascia'), S('etica.supervisione', 'Livello di supervisione', 'select'), S('etica.rischi', 'Rischi residui'),
-    ...FIELDS.bilancio.map((f) => S(`etica.bilancio.${f.key}`, `Bilancio · ${f.label}`)),
+    ...FIELDS.etica.map((f) => S(`etica.${f.key}`, f.label)),
+    S('etica.fascia', "Fascia dell'AI Act", 'select'), S('etica.fasciaMotivo', 'Perché questa fascia'), S('etica.supervisione', 'Livello di supervisione', 'select'),
+    ...FIELDS.bilancio.map((f) => S(`etica.bilancio.${f.key}`, `Sostenibilità · ${f.label}`)),
   ]),
   competenze: (d) => missing(d, [
-    ...COMPETENZE.flatMap((c) => [S(`competenze.${c.key}.prima`, `${c.label} · Venerdì`, 'select'), S(`competenze.${c.key}.livello`, `${c.label} · Sabato`, 'select'),
-      S(`competenze.${c.key}.dove`, `${c.label} · Dove`), S(`competenze.${c.key}.prova`, `${c.label} · Prova`)]),
-    ...FIELDS.competenzeFinali.map((f) => S(`competenze.${f.key}`, f.label)),
+    ...COMPETENZE.flatMap((c) => [S(`competenze.${c.key}.prima`, `${c.label} · Prima del corso`, 'select'), S(`competenze.${c.key}.livello`, `${c.label} · Ora`, 'select'),
+      S(`competenze.${c.key}.cambiato`, `${c.label} · Cosa è cambiato`)]),
+    ...FIELDS.primaDopo.map((f) => S(`competenze.${f.key}`, f.label)),
   ]),
   pitch(d) {
     const p = d.pitch || {};

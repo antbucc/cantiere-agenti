@@ -100,7 +100,10 @@ test('le slide sono un file autonomo, con dati al sicuro e script valido', () =>
   assert.match(r.html, /^<!doctype html>/);
   assert.equal(checkModule(r.html).status, 0, checkModule(r.html).stderr);
   const D = JSON.parse(r.html.match(/const D = (.*);\n/)[1]);
-  assert.equal(D.slides.length, PITCH_BEATS.length + 2);
+  // l'esempio completo ha tutte le slide del racconto: 15; un pitch vuoto ne ha comunque almeno 12
+  assert.equal(D.slides.length, 15);
+  const vuoto = JSON.parse(pitchSlidesHtml({ name: 'X', data: emptyDoc() }).html.match(/const D = (.*);\n/)[1]);
+  assert.equal(vuoto.slides.length, PITCH_BEATS.length + 4);
   assert.equal(D.totale, 300);
   assert.equal(D.slides[1].big, ori.data.pitch.aggancio.slide);
   assert.match(D.slides.at(-1).note, /Domande difficili preparate/);
@@ -122,7 +125,7 @@ test('le slide contengono il prototipo: la demo si apre sulla sua slide, con sce
   assert.equal(check.status, 0, check.stderr);
   assert.match(r.html, /export function mountProtoApp/);
   const D = JSON.parse(r.html.match(/const D = (.*);\n/)[1]);
-  assert.deepEqual(D.slides.map((s) => Boolean(s.demo)), D.slides.map((_, i) => i === 1 + PITCH_BEATS.findIndex((b) => b.key === 'demo')));
+  assert.deepEqual(D.slides.map((s) => Boolean(s.demo)), D.slides.map((s) => s.tipo === 'demo'));
   const P = JSON.parse(r.html.match(/<script id="dati-prototipo" type="application\/json">(.*)<\/script>/)[1]);
   assert.equal(P.workflow, protoData(ori, { groups }).workflow);
   assert.match(P.scena.frase, /Mi basta sapere/);
@@ -155,7 +158,7 @@ test('Maia riconosce il pitch: schede, chiavi e contesto per il modello', () => 
   assert.equal(guideKey('pitch.demo.caso'), 'pitch.demo.caso');
   const ctx = buildContext(ori.data, { section: 'pitch', field: { path: 'pitch.svolta.dire', label: 'La svolta · Cosa dite' }, intent: 'parere' });
   assert.match(ctx, /TAPPA APERTA: il pitch del progetto \(completamento 100%\)/);
-  assert.match(ctx, /arco in sette momenti/);
+  assert.match(ctx, /arco in otto momenti/);
   assert.match(ctx, /SCHEDA DEL CAMPO: serve a: L'episodio/);
   assert.match(ctx, /Pitch: Una presentazione breve/);
 });
@@ -169,11 +172,27 @@ test('il pitch non entra nel libro', () => {
 test('slide in stile AIM-PRO: un impaginato per momento, con i dati del libro come immagini', async () => {
   const { slideNumeri } = await import('../public/js/pitch-core.js');
   const D = JSON.parse(pitchSlidesHtml(ori, { groups }).html.match(/const D = (.*);\n/)[1]);
-  assert.deepEqual(D.slides.map((s) => s.tipo), ['copertina', 'citazione', 'numeri', 'squadra', 'demo', 'svolta', 'umano', 'chiusura', 'grazie']);
-  assert.equal(D.slides[1].persona.nome, 'Sara');
-  assert.ok(D.slides[3].agenti.length >= 3 && D.slides[3].umani.length >= 1);
-  assert.ok(D.slides[4].grafo.nodi.length > 0);
-  assert.match(D.slides[5].storia.etichetta, /^Test \d+ · (fallito|parziale)$/);
+  assert.deepEqual(D.slides.map((s) => s.tipo), ['copertina', 'citazione', 'numeri', 'prima', 'squadra', 'demo', 'dopo', 'svolta', 'umano', 'etica', 'sostenibilita', 'noi', 'lezioni', 'chiusura', 'grazie']);
+  const T = Object.fromEntries(D.slides.map((s) => [s.tipo, s]));
+  assert.equal(T.citazione.persona.nome, 'Sara');
+  assert.ok(T.squadra.agenti.length >= 3 && T.squadra.umani.length >= 1);
+  assert.ok(T.demo.grafo.nodi.length > 0);
+  // il prima e il dopo: i passi di oggi dallo scenario, quelli con il sistema dal workflow
+  assert.ok(T.prima.passi.length >= 2 && T.prima.note.startsWith('PRIMA.'));
+  assert.ok(T.dopo.prima.length >= 2 && T.dopo.dopo.some((x) => x.umano) && T.dopo.dopo.some((x) => !x.umano));
+  assert.match(T.dopo.obiettivo, /24 ore/);
+  // la svolta: senza il capitolo dei test, una versione del prompt
+  assert.match(T.svolta.storia.etichetta, NASCOSTI.has('tests') ? /· versione \d+$/ : /^Test \d+ · (fallito|parziale)$/);
+  // etica, sostenibilità, il gruppo prima e dopo, le lezioni
+  assert.ok(T.etica.persone && T.etica.errore && T.etica.supervisione);
+  assert.deepEqual(T.sostenibilita.voci.map((v) => v.key), ['chiamate', 'eliminato', 'proiezione', 'compiti']);
+  assert.equal(T.noi.livelli.length, 6);
+  assert.ok(T.noi.livelli.every((l) => l.prima >= 1 && l.dopo >= l.prima));
+  assert.match(T.noi.primaPensavo, /chatbot/);
+  assert.equal(T.lezioni.lezioni.length, 3);
+  assert.ok(T.lezioni.fatica);
+  // il tempo di un momento si divide tra le sue slide
+  assert.equal(T.umano.tempo, T.etica.tempo);
   // i riquadri dei numeri: dalla frase della slide, con il pezzo di testo che li spiega
   const n = slideNumeri('1.400 al mese · 3 giorni · 40% riscrive', 'Arrivano 1.400 segnalazioni al mese. Lo smistamento richiede 3 giorni lavorativi e il 40% dei cittadini scrive di nuovo.');
   assert.deepEqual(n.map((x) => [x.num, x.label]), [['1.400', 'al mese'], ['3 giorni', ''], ['40%', 'riscrive']]);
